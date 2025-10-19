@@ -1,0 +1,59 @@
+{
+  "name": "secure-license-system",
+  "version": "1.0.0",
+  "description": "Güvenli Yazılım Lisanslama Sistemi - C++ Client, Node.js Server, Express Admin Panel",
+  "main": "server/src/server.js",
+  "scripts": {
+    "setup": "node scripts/setup.js",
+    "start:server": "cd server && npm start",
+    "start:admin": "cd admin-panel && npm start",
+    "start:all": "node scripts/start-all.js",
+    "build:client": "node scripts/build-client.js",
+    "test": "npm run test:server && npm run test:admin",
+    "test:server": "cd server && npm test",
+    "test:admin": "cd admin-panel && npm test",
+    "lint": "npm run lint:server && npm run lint:admin",
+    "lint:server": "cd server && npm run lint",
+    "lint:admin": "cd admin-panel && npm run lint",
+    "lint:fix": "npm run lint:server:fix && npm run lint:admin:fix",
+    "lint:server:fix": "cd server && npm run lint:fix",
+    "lint:admin:fix": "cd admin-panel && npm run lint:fix",
+    "clean": "node scripts/clean.js",
+    "backup:db": "node scripts/backup-db.js",
+    "restore:db": "node scripts/restore-db.js"
+  },
+  "keywords": [
+    "license",
+    "authentication",
+    "security",
+    "socket",
+    "tls",
+    "c++",
+    "nodejs",
+    "express",
+    "admin-panel"
+  ],
+  "author": "Your Company",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourcompany/secure-license-system.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourcompany/secure-license-system/issues"
+  },
+  "homepage": "https://github.com/yourcompany/secure-license-system#readme",
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.0",
+    "cross-env": "^7.0.3",
+    "nodemon": "^3.0.1"
+  },
+  "workspaces": [
+    "server",
+    "admin-panel"
+  ]
+}
