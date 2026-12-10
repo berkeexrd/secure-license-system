@@ -45,6 +45,7 @@ secure-license-system/
 ├── server/              # Unified Fastify 5 HTTP server + TLS 1.3 Protocol v2 framed socket server + background workers
 ├── admin-panel/         # Admin Control Plane SPA (served statically by server/ when built to admin-panel/dist/)
 ├── client/              # Cross-platform C++17 SDK (liblicense_sdk) + CLI (license_cli) + CTest (OpenSSL 3.0+)
+├── examples/            # Production online loader examples (Rust zero-crate OpenSSL 3 + C++17 SDK)
 ├── sdk/node/            # Zero-runtime-dependency Node.js / TypeScript Client SDK (@sls/sdk-node)
 ├── database/            # SQLite migrations & safe seed script + MySQL 8 & PostgreSQL 16 reference DDLs
 ├── scripts/             # Cross-platform setup, launcher, C++ builder, encrypted DB backup/restore, cleaner, benchmark
@@ -61,8 +62,9 @@ secure-license-system/
 ### Prerequisites
 
 - **Node.js** `>= 22.0.0` and **npm** `>= 10.0.0`
-- **OpenSSL** `3.0+` (for TLS certificate generation and C++17 SDK)
-- **CMake** `>= 3.16` and a **C++17** compiler (`g++ 13+`, `clang++ 16+`, or MSVC 2022) — optional, for `client/`
+- **OpenSSL** `3.0+` (for TLS certificate generation, C++17 SDK, and Rust loader)
+- **CMake** `>= 3.16` and a **C++17** compiler (`g++ 13+`, `clang++ 16+`, or MSVC 2022) — for `client/` and `examples/cpp-loader/`
+- **Rust** (`rustc` / `cargo`, edition 2021) — for `examples/rust-loader/` (zero external crates)
 
 ### 1. Bootstrap, Build & Seed
 
@@ -86,17 +88,25 @@ Default endpoints:
 - **Health / Readiness**: `http://127.0.0.1:3000/health` & `/ready`
 - **TLS 1.3 Socket Server (Protocol v2)**: `tls://127.0.0.1:8443`
 
-### 3. Build & Test the C++17 SDK & CLI
+### 3. Build & Run the Production Online Loaders (Rust & C++17)
+
+Both examples demonstrate full online-only enforcement: HWID collection, TLS 1.3 + SPKI pinning, Ed25519 signature verification, X25519 + HKDF-SHA256 + AES-256-GCM secret variables, encrypted streaming File Vault downloads, and instant (`< 50 ms`) live revocation.
+
+```bash
+# Rust Online Loader (zero external crates, links system OpenSSL 3)
+cargo build --release --manifest-path examples/rust-loader/Cargo.toml
+./examples/rust-loader/target/release/sls-rust-loader --help
+
+# C++17 Online Loader (links client/ license_sdk)
+cmake -S examples/cpp-loader -B examples/cpp-loader/build -DCMAKE_BUILD_TYPE=Release
+cmake --build examples/cpp-loader/build --parallel
+./examples/cpp-loader/build/sls_cpp_loader --help
+```
+
+### 4. Build & Test the C++17 SDK & Zero-Dependency Node/TS SDK
 
 ```bash
 node scripts/build-client.mjs --clean --test
-./client/build/license_cli --version
-./client/build/license_cli hwid --json
-```
-
-### 4. Build & Test the Zero-Dependency Node/TS SDK
-
-```bash
 npx tsc -p sdk/node/tsconfig.json
 node --test sdk/node/tests/*.test.mjs
 ```

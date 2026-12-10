@@ -1,0 +1,15 @@
+[package]
+name = "sls-rust-loader"
+version = "2.0.0"
+edition = "2021"
+description = "Enterprise Rust Online License Loader for Secure License System (Protocol v2, TLS 1.3, Ed25519, X25519, AES-256-GCM)"
+
+[[bin]]
+name = "sls-rust-loader"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

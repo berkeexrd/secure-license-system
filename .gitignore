@@ -52,7 +52,10 @@ pnpm-debug.log*
 dist/
 **/dist/
 build/
+**/build/
 client/build/
+target/
+**/target/
 *.tsbuildinfo
 .vite/
 

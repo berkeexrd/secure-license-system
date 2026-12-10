@@ -151,9 +151,9 @@ describe('translateDomainStatus (M4-B08)', () => {
     expect(translateDomainStatus('active', tTr)).toBe('Aktif');
     expect(translateDomainStatus('suspended', tTr)).toBe('Askıda');
     expect(translateDomainStatus('revoked', tTr)).toBe('İptal Edildi');
-    expect(translateDomainStatus('banned', tTr)).toBe('Yasaklı');
+    expect(translateDomainStatus('banned', tTr)).toBe('Engellendi');
     expect(translateDomainStatus('critical', tTr)).toBe('Kritik');
-    expect(translateDomainStatus('dead_letter', tTr)).toBe('Ölü Kuyruk');
+    expect(translateDomainStatus('dead_letter', tTr)).toBe('Teslim Edilemedi');
     expect(translateDomainStatus('CUSTOM_VALUE', tTr)).toBe('CUSTOM_VALUE');
     expect(translateDomainStatus(null, tTr)).toBe('—');
   });

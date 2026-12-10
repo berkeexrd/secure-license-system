@@ -57,7 +57,7 @@ describe('ChartCard View as Table accessibility toggle', () => {
       </I18nProvider>,
     );
 
-    const toggleBtn = screen.getByRole('button', { name: /view as table/i });
+    const toggleBtn = screen.getByRole('button', { name: /table view/i });
     expect(toggleBtn).toHaveAttribute('aria-pressed', 'false');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
 

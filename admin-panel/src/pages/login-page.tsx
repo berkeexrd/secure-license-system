@@ -5,7 +5,6 @@ import {
   Languages,
   Lock,
   Moon,
-  Shield,
   Sun,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/auth-context';
@@ -15,6 +14,7 @@ import { ApiError, apiRequest, buildApiUrl } from '@/lib/api';
 import type { AuthSessionData } from '@/types/api';
 import { BorderBeam } from '@/components/21st/border-beam';
 import { ShimmerButton } from '@/components/21st/shimmer-button';
+import { BrandLogo } from '@/components/brand/brand-logo';
 import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status-badge';
@@ -185,7 +185,7 @@ export function LoginPage() {
               {isPendingTotp ? (
                 <KeyRound className="h-5 w-5 text-foreground" aria-hidden="true" />
               ) : (
-                <Shield className="h-5 w-5 text-foreground" aria-hidden="true" />
+                <BrandLogo className="h-5 w-5 text-foreground" />
               )}
             </div>
             <div className="min-w-0">
@@ -303,7 +303,7 @@ export function LoginPage() {
           )}
 
           <div className="mt-6 flex items-center justify-between border-t border-border pt-4 font-mono text-[11px] text-subtle-foreground">
-            <span>Ed25519 + HttpOnly Cookie</span>
+            <span>Ed25519 · TLS 1.3</span>
             <span>v2.0</span>
           </div>
         </div>

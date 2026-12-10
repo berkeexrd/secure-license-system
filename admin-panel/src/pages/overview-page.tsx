@@ -45,7 +45,7 @@ const CHART_RANGES: DashboardChartRange[] = ['24h', '7d', '30d'];
 
 export function OverviewPage() {
   const { t, locale } = useI18n();
-  const { connectionState, events, paused, setPaused, clearEvents } = useSse();
+  const { events, paused, setPaused, clearEvents } = useSse();
 
   const [overview, setOverview] = useState<DashboardOverviewData | null>(null);
   const [sysStatus, setSysStatus] = useState<SystemStatusData | null>(null);
@@ -430,39 +430,19 @@ export function OverviewPage() {
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">{t('overview.system.uptime')}</dt>
               <dd className="font-mono tabular-nums text-foreground">
-                {sysStatus
-                  ? `${formatDurationSeconds(sysStatus.uptimeSec)} · ${sysStatus.realtimeSseClients} SSE`
-                  : '—'}
+                {sysStatus ? formatDurationSeconds(sysStatus.uptimeSec) : '—'}
               </dd>
             </div>
           </dl>
         </SpotlightCard>
       </div>
 
-      {/* Live SSE Realtime Stream Feed */}
+      {/* System Activity Log */}
       <SpotlightCard data-testid="live-sse-feed" className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Radio className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-foreground">{t('overview.feed.title')}</h3>
-            <StatusBadge
-              variant={
-                connectionState === 'connected'
-                  ? 'success'
-                  : connectionState === 'connecting'
-                    ? 'warning'
-                    : 'neutral'
-              }
-              label={
-                connectionState === 'connected'
-                  ? t('auth.sseConnected')
-                  : connectionState === 'connecting'
-                    ? t('auth.sseConnecting')
-                    : t('auth.sseDisconnected')
-              }
-              pulse={connectionState === 'connected'}
-              live
-            />
           </div>
           <div className="flex items-center gap-1.5">
             <Button

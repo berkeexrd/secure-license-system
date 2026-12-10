@@ -13,14 +13,12 @@ import {
   PanelLeftOpen,
   Search,
   Settings,
-  Shield,
   Sun,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { useAuth } from '@/contexts/auth-context';
 import { useTheme } from '@/contexts/theme-context';
-import { useSse } from '@/contexts/sse-context';
 import { useI18n } from '@/i18n';
 import {
   getStoredSidebarCollapsed,
@@ -32,7 +30,7 @@ import {
   type NavItemConfig,
 } from '@/components/layout/nav-config';
 import { CommandPalette } from '@/components/layout/command-palette';
-import { StatusBadge } from '@/components/ui/status-badge';
+import { BrandLogo } from '@/components/brand/brand-logo';
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -46,7 +44,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const { connectionState } = useSse();
   const { locale, toggleLocale, t } = useI18n();
 
   const [collapsed, setCollapsed] = useState<boolean>(() => getStoredSidebarCollapsed());
@@ -95,20 +92,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   const activeItem = navItems.find((item) => isNavPathActive(location.pathname, item.path));
-
-  const sseVariant =
-    connectionState === 'connected'
-      ? 'success'
-      : connectionState === 'connecting'
-        ? 'warning'
-        : 'neutral';
-
-  const sseLabel =
-    connectionState === 'connected'
-      ? t('auth.sseConnected')
-      : connectionState === 'connecting'
-        ? t('auth.sseConnecting')
-        : t('auth.sseDisconnected');
 
   const renderNavLinks = (isCollapsed: boolean, onLinkClick?: () => void) => (
     <nav aria-label={t('nav.main')} className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
@@ -191,7 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="flex min-w-0 items-center gap-2 font-semibold tracking-tight text-foreground"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border-strong bg-card">
-                <Shield className="h-4 w-4 text-foreground" aria-hidden="true" />
+                <BrandLogo className="h-4 w-4 text-foreground" />
               </span>
               {!collapsed ? <span className="truncate text-sm">{t('common.appName')}</span> : null}
             </Link>
@@ -244,7 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <DialogPrimitive.Content className="fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[280px] max-w-[85vw] flex-col border-r border-border-strong bg-sidebar text-foreground shadow-2xl focus:outline-none lg:hidden">
               <div className="flex h-14 items-center justify-between border-b border-border px-4">
                 <DialogPrimitive.Title className="flex items-center gap-2 text-sm font-semibold">
-                  <Shield className="h-4 w-4" aria-hidden="true" />
+                  <BrandLogo className="h-4 w-4" />
                   <span>{t('common.appName')}</span>
                 </DialogPrimitive.Title>
                 <DialogPrimitive.Description className="sr-only">
@@ -296,16 +279,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                   ⌘K
                 </kbd>
               </button>
-
-              {/* Live SSE Status */}
-              <div className="hidden sm:block">
-                <StatusBadge
-                  variant={sseVariant}
-                  label={sseLabel}
-                  pulse={connectionState === 'connected'}
-                  live
-                />
-              </div>
 
               {/* Locale Toggle */}
               <button

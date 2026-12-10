@@ -97,7 +97,6 @@ const NUMERIC_SETTING_META: Array<{
   { key: 'file_chunk_size_min', labelKey: 'settings.op.file_chunk_size_min', min: 4096, max: 262144 },
   { key: 'file_chunk_size_default', labelKey: 'settings.op.file_chunk_size_default', min: 4096, max: 262144 },
   { key: 'file_chunk_size_max', labelKey: 'settings.op.file_chunk_size_max', min: 4096, max: 262144 },
-  { key: 'default_offline_cert_ttl_seconds', labelKey: 'settings.op.default_offline_cert_ttl_seconds', min: 60, max: 315360000 },
   { key: 'audit_checkpoint_interval', labelKey: 'settings.op.audit_checkpoint_interval', min: 1, max: 1000000 },
   { key: 'clock_skew_ms', labelKey: 'settings.op.clock_skew_ms', min: 1000, max: 3600000 },
   { key: 'default_lease_ttl_seconds', labelKey: 'settings.op.default_lease_ttl_seconds', min: 10, max: 2592000 },

@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import {
-  Download,
-  Info,
   KeyRound,
   Plus,
-  RefreshCw,
   RotateCcw,
   Save,
   Trash2,
 } from 'lucide-react';
-import { apiDownloadBlob, apiRequest, ApiError, triggerBrowserDownload } from '@/lib/api';
+import { apiRequest, ApiError } from '@/lib/api';
 import { useAuth } from '@/contexts/auth-context';
 import { useI18n } from '@/i18n';
 import { rbac } from '@/lib/rbac';
 import { formatDateTime, truncateMiddle } from '@/lib/format';
-import { resolveOfflineCertIncludeSecrets } from '@/lib/form-guards';
 import { SlideOverDrawer } from '@/components/ui/slide-over-drawer';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ConfirmDialog } from '@/components/ui/dialog';
@@ -23,16 +19,11 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { mapDomainStatusToVariant, translateDomainStatus } from '@/components/ui/status-helpers';
 import { Button } from '@/components/ui/button';
 import { Input, Label, SelectNative } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import { CopyButton } from '@/components/ui/copy-button';
 import type {
   EntitlementRecord,
   LicenseDetail,
   LicenseHistoryRecord,
   MachineRecord,
-  OfflineCertAlg,
-  OfflineCertDomain,
-  OfflineCertJsonResponse,
   PolicyRecord,
   SanitizedLicense,
 } from '@/types/api';
@@ -102,15 +93,6 @@ export function LicenseDrawer({
   const [entExpiresAt, setEntExpiresAt] = useState('');
   const [entMaxUses, setEntMaxUses] = useState('');
 
-  // Offline cert inputs
-  const [certDomain, setCertDomain] = useState<OfflineCertDomain>('license');
-  const [certAlg, setCertAlg] = useState<OfflineCertAlg>('base64+ed25519');
-  const [certLicenseKey, setCertLicenseKey] = useState('');
-  const [certFingerprint, setCertFingerprint] = useState('');
-  const [certTtlSeconds, setCertTtlSeconds] = useState('259200');
-  const [certIncludeSecrets, setCertIncludeSecrets] = useState(false);
-  const [certPreview, setCertPreview] = useState<OfflineCertJsonResponse | null>(null);
-
   const loadDetail = useCallback(
     async (id: string) => {
       const reqSeq = ++requestSeqRef.current;
@@ -170,7 +152,6 @@ export function LicenseDrawer({
       setHistory([]);
       setMachines([]);
       setProductEntitlements([]);
-      setCertPreview(null);
       setReason('');
       setConfirmAction(null);
       setEntExpiresAt('');
@@ -252,60 +233,15 @@ export function LicenseDrawer({
     });
   };
 
-  const handleIssueOfflineCert = async (downloadPem: boolean) => {
-    if (!activeDetail) return;
-    setBusyAction('offline-cert');
-    try {
-      const payload: Record<string, unknown> = {
-        domain: certDomain,
-        alg: certAlg,
-        ttlSeconds: certTtlSeconds.trim() === '' ? 259200 : Math.trunc(Number(certTtlSeconds)),
-        includeSecrets: resolveOfflineCertIncludeSecrets(
-          certAlg,
-          certIncludeSecrets,
-          user?.role,
-        ),
-        format: downloadPem ? 'pem' : 'json',
-      };
-      if (certLicenseKey.trim()) payload.licenseKey = certLicenseKey.trim();
-      if (certFingerprint.trim()) payload.fingerprint = certFingerprint.trim();
-
-      if (downloadPem) {
-        const { blob, filename } = await apiDownloadBlob(
-          `/api/v1/admin/licenses/${activeDetail.id}/offline-cert`,
-          { method: 'POST', body: payload },
-        );
-        triggerBrowserDownload(blob, filename ?? `license-${activeDetail.id}.lic`);
-        toast.success('Offline .lic certificate downloaded');
-      } else {
-        const res = await apiRequest<OfflineCertJsonResponse>(
-          `/api/v1/admin/licenses/${activeDetail.id}/offline-cert`,
-          { method: 'POST', body: payload },
-        );
-        setCertPreview(res.data);
-        toast.success('Offline certificate preview generated');
-      }
-    } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t('errors.generic'));
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const canOp = rbac.canMutateLicenseOperational(user?.role);
   const canAdmin = rbac.canMutateLicenseAdmin(user?.role);
   const canEdit = rbac.canCreateLicenses(user?.role);
-  const canOffline = rbac.canIssueOfflineCert(user?.role);
   const status = activeDetail?.status;
   const isRevoked = status === 'revoked';
 
   const productPolicies = activeDetail
     ? policies.filter((p) => p.productId === activeDetail.productId)
     : [];
-  const licensePolicy = activeDetail
-    ? policies.find((p) => p.id === activeDetail.policyId)
-    : undefined;
-  const offlineDisabledByPolicy = licensePolicy ? !licensePolicy.allowOffline : false;
 
   return (
     <>
@@ -351,9 +287,6 @@ export function LicenseDrawer({
               <TabsTrigger value="entitlements">{t('licenses.drawer.entitlements')}</TabsTrigger>
               <TabsTrigger value="machines">{t('licenses.drawer.machines')}</TabsTrigger>
               <TabsTrigger value="history">{t('licenses.drawer.history')}</TabsTrigger>
-              {canOffline ? (
-                <TabsTrigger value="offline">{t('licenses.drawer.offlineCert')}</TabsTrigger>
-              ) : null}
             </TabsList>
 
             {/* Details & Lifecycle */}
@@ -953,150 +886,6 @@ export function LicenseDrawer({
                 ))
               )}
             </TabsContent>
-
-            {/* Offline Certificate Export */}
-            {canOffline ? (
-              <TabsContent value="offline" className="space-y-3">
-                {offlineDisabledByPolicy ? (
-                  <div
-                    role="status"
-                    data-testid="offline-disabled-notice"
-                    className="flex items-start gap-2 rounded-lg border border-status-info-border bg-status-info-bg p-3 text-xs text-status-info-fg"
-                  >
-                    <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>{t('licenses.drawer.offlineDisabledByPolicy')}</span>
-                  </div>
-                ) : null}
-
-                <div className="space-y-3 rounded-lg border border-border bg-card p-3.5">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="cert-domain">{t('licenses.drawer.offlineDomain')}</Label>
-                      <SelectNative
-                        id="cert-domain"
-                        disabled={offlineDisabledByPolicy}
-                        value={certDomain}
-                        onChange={(e) => setCertDomain(e.target.value as OfflineCertDomain)}
-                      >
-                        <option value="license">license</option>
-                        <option value="machine">machine</option>
-                        <option value="borrow">borrow</option>
-                        <option value="refresh">refresh</option>
-                      </SelectNative>
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="cert-alg">{t('licenses.drawer.offlineAlg')}</Label>
-                      <SelectNative
-                        id="cert-alg"
-                        disabled={offlineDisabledByPolicy}
-                        value={certAlg}
-                        onChange={(e) => {
-                          const next = e.target.value as OfflineCertAlg;
-                          setCertAlg(next);
-                          if (next !== 'aes-256-gcm+ed25519') {
-                            setCertIncludeSecrets(false);
-                          }
-                        }}
-                      >
-                        <option value="base64+ed25519">base64+ed25519</option>
-                        <option value="aes-256-gcm+ed25519">aes-256-gcm+ed25519</option>
-                      </SelectNative>
-                    </div>
-                  </div>
-
-                  {certAlg === 'aes-256-gcm+ed25519' ? (
-                    <div className="space-y-1">
-                      <Label htmlFor="cert-key">{t('licenses.drawer.offlinePlaintextKey')}</Label>
-                      <Input
-                        id="cert-key"
-                        disabled={offlineDisabledByPolicy}
-                        value={certLicenseKey}
-                        onChange={(e) => setCertLicenseKey(e.target.value)}
-                        placeholder="PREFIX-XXXXX-XXXXX-XXXXX-XXXXX-CC"
-                        className="font-mono"
-                      />
-                    </div>
-                  ) : null}
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="cert-fp">{t('licenses.drawer.offlineFingerprint')}</Label>
-                      <Input
-                        id="cert-fp"
-                        disabled={offlineDisabledByPolicy}
-                        value={certFingerprint}
-                        onChange={(e) => setCertFingerprint(e.target.value)}
-                        placeholder="HWID"
-                        className="font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="cert-ttl">{t('licenses.drawer.offlineTtl')}</Label>
-                      <Input
-                        id="cert-ttl"
-                        type="number"
-                        min={1}
-                        disabled={offlineDisabledByPolicy}
-                        value={certTtlSeconds}
-                        onChange={(e) => setCertTtlSeconds(e.target.value)}
-                      />
-                    </div>
-                  </div>
-
-                  {rbac.canIncludeOfflineCertSecrets(user?.role) &&
-                  certAlg === 'aes-256-gcm+ed25519' ? (
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <Label htmlFor="cert-secrets">
-                        {t('licenses.drawer.offlineIncludeSecrets')}
-                      </Label>
-                      <Switch
-                        id="cert-secrets"
-                        aria-label={t('licenses.drawer.offlineIncludeSecrets')}
-                        disabled={offlineDisabledByPolicy}
-                        checked={certIncludeSecrets}
-                        onCheckedChange={setCertIncludeSecrets}
-                      />
-                    </div>
-                  ) : null}
-
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={offlineDisabledByPolicy}
-                      loading={busyAction === 'offline-cert'}
-                      onClick={() => void handleIssueOfflineCert(false)}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t('licenses.drawer.offlinePreview')}</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      disabled={offlineDisabledByPolicy}
-                      loading={busyAction === 'offline-cert'}
-                      onClick={() => void handleIssueOfflineCert(true)}
-                    >
-                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{t('licenses.drawer.offlineDownload')}</span>
-                    </Button>
-                  </div>
-                </div>
-
-                {certPreview ? (
-                  <div className="space-y-2 rounded-lg border border-border bg-card p-3.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-mono text-muted-foreground">
-                        kid: {certPreview.kid}
-                      </span>
-                      <CopyButton value={certPreview.pem} label="PEM" />
-                    </div>
-                    <pre className="max-h-48 overflow-auto rounded border border-border bg-background p-2.5 font-mono text-[11px] text-foreground">
-                      {certPreview.pem}
-                    </pre>
-                  </div>
-                ) : null}
-              </TabsContent>
-            ) : null}
           </Tabs>
         )}
       </SlideOverDrawer>

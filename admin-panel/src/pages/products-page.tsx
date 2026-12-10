@@ -759,8 +759,7 @@ export function ProductsPage() {
         cell: ({ row }) => (
           <div className="font-mono text-[11px] text-muted-foreground">
             {t('products.col.seats')}: {row.original.maxMachines ?? '∞'} ·{' '}
-            {row.original.hwidMatchingStrategy} ·{' '}
-            {row.original.allowOffline ? t('products.col.offline') : t('products.col.online')}
+            {row.original.hwidMatchingStrategy}
             {row.original.blockVms ? ` · ${t('products.col.noVm')}` : ''}
           </div>
         ),
@@ -1460,30 +1459,6 @@ export function ProductsPage() {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pol-off-cert-ttl">{t('products.policy.offlineCertTtlSeconds')}</Label>
-              <Input
-                id="pol-off-cert-ttl"
-                type="number"
-                min={60}
-                value={polForm.offlineCertTtlSeconds}
-                onChange={(e) => setPolForm({ ...polForm, offlineCertTtlSeconds: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="pol-off-resp-ttl">
-                {t('products.policy.offlineResponseTtlSeconds')}
-              </Label>
-              <Input
-                id="pol-off-resp-ttl"
-                type="number"
-                min={60}
-                value={polForm.offlineResponseTtlSeconds}
-                onChange={(e) =>
-                  setPolForm({ ...polForm, offlineResponseTtlSeconds: e.target.value })
-                }
-              />
-            </div>
-            <div className="space-y-1">
               <Label htmlFor="pol-max-hwid-resets">{t('products.policy.maxHwidResets')}</Label>
               <Input
                 id="pol-max-hwid-resets"
@@ -1588,9 +1563,9 @@ export function ProductsPage() {
               </SelectNative>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="pol-over">{t('products.policy.overageStrategy')}</Label>
+              <Label htmlFor="pol-ov">{t('products.policy.overageStrategy')}</Label>
               <SelectNative
-                id="pol-over"
+                id="pol-ov"
                 value={polForm.overageStrategy}
                 onChange={(e) =>
                   setPolForm({ ...polForm, overageStrategy: e.target.value as OverageStrategy })
@@ -1625,8 +1600,6 @@ export function ProductsPage() {
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {(
               [
-                ['allowOffline', t('products.policy.allowOffline')],
-                ['allowBorrow', t('products.policy.allowBorrow')],
                 ['blockVms', t('products.policy.blockVms')],
                 ['protected', t('products.policy.protected')],
               ] as const
