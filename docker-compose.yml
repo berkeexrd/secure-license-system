@@ -1,0 +1,120 @@
+services:
+  sls-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sls-server
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+    ports:
+      - "${HTTP_PUBLISH_PORT:-3000}:3000"
+      - "${TLS_PUBLISH_PORT:-8443}:8443"
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SERVER_MODE: ${SERVER_MODE:-combined}
+      HTTP_HOST: 0.0.0.0
+      HTTP_PORT: 3000
+      TLS_ENABLED: ${TLS_ENABLED:-true}
+      TLS_HOST: 0.0.0.0
+      TLS_PORT: 8443
+      TLS_MIN_VERSION: ${TLS_MIN_VERSION:-TLSv1.2}
+      TLS_CERT_PATH: /app/certificates/server.crt
+      TLS_KEY_PATH: /app/certificates/server.key
+      DB_DIALECT: sqlite
+      DB_PATH: /app/data/license.db
+      VAULT_DIR: /app/data/vault
+      STATIC_DIR: /app/admin-panel/dist
+      MASTER_KEK: ${MASTER_KEK:?MASTER_KEK must be set to a 64-hex CSPRNG key}
+      KEY_PEPPER: ${KEY_PEPPER:?KEY_PEPPER must be set to a 64-hex CSPRNG key}
+      TOKEN_PEPPER: ${TOKEN_PEPPER:?TOKEN_PEPPER must be set to a 64-hex CSPRNG key}
+      CORS_ORIGINS: ${CORS_ORIGINS:?CORS_ORIGINS must be explicitly configured}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379
+      DATABASE_URL: postgres://${POSTGRES_USER:-sls}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}@postgres:5432/${POSTGRES_DB:-license_system}
+    volumes:
+      - sls_data:/app/data
+      - sls_backups:/app/backups
+      - ./certificates:/app/certificates:ro
+    networks:
+      - sls_internal
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/ready').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: sls-postgres
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sls}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-license_system}
+    volumes:
+      - sls_pgdata:/var/lib/postgresql/data
+      - ./database/schema.postgres.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    networks:
+      - sls_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: sls-redis
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+    command:
+      - redis-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD must be set}
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - allkeys-lru
+    volumes:
+      - sls_redis:/data
+    networks:
+      - sls_internal
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  sls_data:
+  sls_backups:
+  sls_pgdata:
+  sls_redis:
+
+networks:
+  sls_internal:
+    driver: bridge

@@ -1,0 +1,316 @@
+@import "tailwindcss";
+
+/* Deterministic class-driven dark mode */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------- LIGHT MODE (:root) ---------------- */
+:root {
+  color-scheme: light;
+  --background: #FAFAFA;
+  --sidebar: #F4F4F5;
+  --card: #FFFFFF;
+  --popover: #FFFFFF;
+  --muted: #F4F4F5;
+  --accent: #ECECEF;
+  --accent-foreground: #09090B;
+
+  --border: rgba(9, 9, 11, 0.10);
+  --border-strong: rgba(9, 9, 11, 0.20);
+  --input: rgba(9, 9, 11, 0.14);
+  --ring: #09090B;
+
+  --foreground: #09090B;
+  --card-foreground: #09090B;
+  --popover-foreground: #09090B;
+  --muted-foreground: #52525B;
+  --subtle-foreground: #63636E;
+
+  --primary: #09090B;
+  --primary-foreground: #FAFAFA;
+  --secondary: #F4F4F5;
+  --secondary-foreground: #09090B;
+  --destructive: #BE123C;
+  --destructive-foreground: #FFFFFF;
+
+  /* 5 Semantic Status Pills — ALL >= 5.85:1 WCAG-AA on #FFFFFF and #F4F4F5 */
+  --status-success: #059669;
+  --status-success-fg: #065F46;
+  --status-success-bg: rgba(16, 185, 129, 0.12);
+  --status-success-border: rgba(16, 185, 129, 0.28);
+
+  --status-warning: #D97706;
+  --status-warning-fg: #92400E;
+  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-border: rgba(245, 158, 11, 0.30);
+
+  --status-danger: #E11D48;
+  --status-danger-fg: #9F1239;
+  --status-danger-bg: rgba(244, 63, 94, 0.12);
+  --status-danger-border: rgba(244, 63, 94, 0.28);
+
+  --status-info: #0284C7;
+  --status-info-fg: #075985;
+  --status-info-bg: rgba(14, 165, 233, 0.12);
+  --status-info-border: rgba(14, 165, 233, 0.28);
+
+  --status-neutral: #52525B;
+  --status-neutral-fg: #3F3F46;
+  --status-neutral-bg: rgba(113, 113, 122, 0.12);
+  --status-neutral-border: rgba(113, 113, 122, 0.26);
+
+  /* Spotlight / Beam / Grid accents */
+  --spotlight-color: rgba(9, 9, 11, 0.05);
+  --beam-from: rgba(9, 9, 11, 0.0);
+  --beam-via: rgba(9, 9, 11, 0.38);
+  --beam-to: rgba(9, 9, 11, 0.0);
+  --dot-grid-color: rgba(9, 9, 11, 0.08);
+
+  /* Chart Palette */
+  --chart-1: #09090B;
+  --chart-2: #059669;
+  --chart-3: #0284C7;
+  --chart-4: #D97706;
+  --chart-5: #E11D48;
+  --chart-grid: rgba(9, 9, 11, 0.08);
+
+  --radius: 0.5rem;
+}
+
+/* ---------------- OBSIDIAN MONOCHROME DARK MODE (.dark — DEFAULT) ---------------- */
+.dark {
+  color-scheme: dark;
+  --background: #09090B;
+  --sidebar: #0C0C0F;
+  --card: #111114;
+  --popover: #18181C;
+  --muted: #18181C;
+  --accent: #1E1E24;
+  --accent-foreground: #FAFAFA;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --input: rgba(255, 255, 255, 0.12);
+  --ring: rgba(255, 255, 255, 0.40);
+
+  --foreground: #FAFAFA;
+  --card-foreground: #FAFAFA;
+  --popover-foreground: #FAFAFA;
+  --muted-foreground: #A1A1AA;
+  --subtle-foreground: #8B8B94;
+
+  --primary: #FAFAFA;
+  --primary-foreground: #09090B;
+  --secondary: #18181C;
+  --secondary-foreground: #FAFAFA;
+  --destructive: #BE123C;
+  --destructive-foreground: #FFFFFF;
+
+  /* 5 Semantic Status Pills — ALL >= 5.72:1 WCAG-AA on #09090B..#18181C */
+  --status-success: #10B981;
+  --status-success-fg: #34D399;
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-success-border: rgba(16, 185, 129, 0.28);
+
+  --status-warning: #F59E0B;
+  --status-warning-fg: #FBBF24;
+  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-border: rgba(245, 158, 11, 0.28);
+
+  --status-danger: #F43F5E;
+  --status-danger-fg: #FB7185;
+  --status-danger-bg: rgba(244, 63, 94, 0.14);
+  --status-danger-border: rgba(244, 63, 94, 0.28);
+
+  --status-info: #38BDF8;
+  --status-info-fg: #7DD3FC;
+  --status-info-bg: rgba(56, 189, 248, 0.14);
+  --status-info-border: rgba(56, 189, 248, 0.28);
+
+  --status-neutral: #A1A1AA;
+  --status-neutral-fg: #D4D4D8;
+  --status-neutral-bg: rgba(161, 161, 170, 0.14);
+  --status-neutral-border: rgba(161, 161, 170, 0.24);
+
+  /* Spotlight / Beam / Grid accents */
+  --spotlight-color: rgba(255, 255, 255, 0.06);
+  --beam-from: rgba(255, 255, 255, 0.0);
+  --beam-via: rgba(255, 255, 255, 0.55);
+  --beam-to: rgba(255, 255, 255, 0.0);
+  --dot-grid-color: rgba(255, 255, 255, 0.07);
+
+  /* Chart Palette */
+  --chart-1: #FAFAFA;
+  --chart-2: #34D399;
+  --chart-3: #38BDF8;
+  --chart-4: #FBBF24;
+  --chart-5: #FB7185;
+  --chart-grid: rgba(255, 255, 255, 0.07);
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-background: var(--background);
+  --color-sidebar: var(--sidebar);
+  --color-card: var(--card);
+  --color-popover: var(--popover);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-foreground: var(--foreground);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-status-success: var(--status-success);
+  --color-status-success-fg: var(--status-success-fg);
+  --color-status-success-bg: var(--status-success-bg);
+  --color-status-success-border: var(--status-success-border);
+  --color-status-warning: var(--status-warning);
+  --color-status-warning-fg: var(--status-warning-fg);
+  --color-status-warning-bg: var(--status-warning-bg);
+  --color-status-warning-border: var(--status-warning-border);
+  --color-status-danger: var(--status-danger);
+  --color-status-danger-fg: var(--status-danger-fg);
+  --color-status-danger-bg: var(--status-danger-bg);
+  --color-status-danger-border: var(--status-danger-border);
+  --color-status-info: var(--status-info);
+  --color-status-info-fg: var(--status-info-fg);
+  --color-status-info-bg: var(--status-info-bg);
+  --color-status-info-border: var(--status-info-border);
+  --color-status-neutral: var(--status-neutral);
+  --color-status-neutral-fg: var(--status-neutral-fg);
+  --color-status-neutral-bg: var(--status-neutral-bg);
+  --color-status-neutral-border: var(--status-neutral-border);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  button:not(:disabled),
+  a[href],
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+/* 21st.dev Obsidian Dot Grid */
+.bg-dot-grid {
+  background-image: radial-gradient(var(--dot-grid-color) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* 21st.dev Shimmer Button Sweep */
+@keyframes sls-shimmer {
+  0% {
+    transform: translateX(-120%) skewX(-20deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+.sls-shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.24),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-20deg);
+  animation: sls-shimmer 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.dark .sls-shimmer-btn::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(9, 9, 11, 0.22),
+    transparent
+  );
+}
+
+/* 21st.dev Rotating Hairline Border Beam */
+@property --beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes sls-border-beam {
+  from {
+    --beam-angle: 0deg;
+  }
+  to {
+    --beam-angle: 360deg;
+  }
+}
+
+.sls-border-beam {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--beam-angle),
+    var(--beam-from) 0deg,
+    var(--beam-from) 265deg,
+    var(--beam-via) 315deg,
+    var(--beam-to) 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  animation: sls-border-beam 7s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sls-shimmer-btn::after,
+  .sls-border-beam {
+    animation: none;
+  }
+  .sls-spotlight-overlay {
+    display: none;
+  }
+}

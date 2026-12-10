@@ -1,87 +1,86 @@
 cmake_minimum_required(VERSION 3.16)
-project(LicenseClient)
+project(secure_license_client VERSION 2.0.0 LANGUAGES CXX)
 
-# C++ standard
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Windows specific settings
-if(WIN32)
-    set(CMAKE_WIN32_EXECUTABLE TRUE)
-    add_definitions(-DWIN32_LEAN_AND_MEAN)
-    add_definitions(-DNOMINMAX)
-endif()
+# Keep built binaries directly in CMAKE_BINARY_DIR (e.g., client/build/license_cli)
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+foreach(OUTPUTCONFIG Debug Release RelWithDebInfo MinSizeRel)
+    string(TOUPPER "${OUTPUTCONFIG}" OUTPUTCONFIG_UPPER)
+    set("CMAKE_RUNTIME_OUTPUT_DIRECTORY_${OUTPUTCONFIG_UPPER}" "${CMAKE_BINARY_DIR}")
+    set("CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${OUTPUTCONFIG_UPPER}" "${CMAKE_BINARY_DIR}")
+    set("CMAKE_LIBRARY_OUTPUT_DIRECTORY_${OUTPUTCONFIG_UPPER}" "${CMAKE_BINARY_DIR}")
+endforeach()
 
-# Include directories
-include_directories(include)
+# 100% offline build: system OpenSSL 3.0+ and Threads only (zero FetchContent)
+find_package(OpenSSL 3.0 REQUIRED)
+find_package(Threads REQUIRED)
 
-# Source files
-set(SOURCES
-    src/main.cpp
+add_library(license_sdk STATIC
     src/crypto_utils.cpp
-    src/hwid_utils.cpp
     src/json_utils.cpp
+    src/hwid_utils.cpp
     src/license_manager.cpp
+    src/socket_client.cpp
 )
 
-# Header files
-set(HEADERS
-    include/crypto_utils.h
-    include/hwid_utils.h
-    include/socket_client.h
-    include/json_utils.h
-    include/license_manager.h
+target_include_directories(license_sdk PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
-# Create executable
-add_executable(${PROJECT_NAME} ${SOURCES} ${HEADERS})
+target_link_libraries(license_sdk PUBLIC
+    OpenSSL::SSL
+    OpenSSL::Crypto
+    Threads::Threads
+)
 
-# Link libraries
 if(WIN32)
-    target_link_libraries(${PROJECT_NAME} 
-        advapi32
-        shell32
-        iphlpapi
+    target_compile_definitions(license_sdk PUBLIC
+        WIN32_LEAN_AND_MEAN
+        NOMINMAX
+        _CRT_SECURE_NO_WARNINGS
+    )
+    target_link_libraries(license_sdk PUBLIC
         ws2_32
+        iphlpapi
+        advapi32
         crypt32
         bcrypt
     )
 endif()
 
-# Compiler specific options
 if(MSVC)
-    target_compile_options(${PROJECT_NAME} PRIVATE /W4)
-    target_compile_definitions(${PROJECT_NAME} PRIVATE _CRT_SECURE_NO_WARNINGS)
+    target_compile_options(license_sdk PRIVATE /W4 /permissive-)
 else()
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(license_sdk PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
-# Debug/Release configurations
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-    target_compile_definitions(${PROJECT_NAME} PRIVATE DEBUG=1)
-    if(MSVC)
-        target_compile_options(${PROJECT_NAME} PRIVATE /Od /Zi)
-    else()
-        target_compile_options(${PROJECT_NAME} PRIVATE -g -O0)
-    endif()
-else()
-    target_compile_definitions(${PROJECT_NAME} PRIVATE NDEBUG=1)
-    if(MSVC)
-        target_compile_options(${PROJECT_NAME} PRIVATE /O2)
-    else()
-        target_compile_options(${PROJECT_NAME} PRIVATE -O2)
-    endif()
-endif()
-
-# Installation
-install(TARGETS ${PROJECT_NAME}
-    RUNTIME DESTINATION bin
+add_executable(license_cli
+    src/main.cpp
 )
 
-# Package configuration
-set(CPACK_PACKAGE_NAME "LicenseClient")
-set(CPACK_PACKAGE_VERSION "1.0.0")
-set(CPACK_PACKAGE_DESCRIPTION "Güvenli Yazılım Lisanslama İstemcisi")
-set(CPACK_PACKAGE_VENDOR "Your Company")
+target_link_libraries(license_cli PRIVATE license_sdk)
 
-include(CPack)
+if(MSVC)
+    target_compile_options(license_cli PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(license_cli PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(license_sdk_tests
+        tests/test_sdk.cpp
+    )
+    target_link_libraries(license_sdk_tests PRIVATE license_sdk)
+    if(MSVC)
+        target_compile_options(license_sdk_tests PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(license_sdk_tests PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_test(NAME license_sdk_tests COMMAND license_sdk_tests)
+endif()

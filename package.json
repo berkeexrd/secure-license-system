@@ -1,59 +1,48 @@
 {
   "name": "secure-license-system",
-  "version": "1.0.0",
-  "description": "Güvenli Yazılım Lisanslama Sistemi - C++ Client, Node.js Server, Express Admin Panel",
-  "main": "server/src/server.js",
-  "scripts": {
-    "setup": "node scripts/setup.js",
-    "start:server": "cd server && npm start",
-    "start:admin": "cd admin-panel && npm start",
-    "start:all": "node scripts/start-all.js",
-    "build:client": "node scripts/build-client.js",
-    "test": "npm run test:server && npm run test:admin",
-    "test:server": "cd server && npm test",
-    "test:admin": "cd admin-panel && npm test",
-    "lint": "npm run lint:server && npm run lint:admin",
-    "lint:server": "cd server && npm run lint",
-    "lint:admin": "cd admin-panel && npm run lint",
-    "lint:fix": "npm run lint:server:fix && npm run lint:admin:fix",
-    "lint:server:fix": "cd server && npm run lint:fix",
-    "lint:admin:fix": "cd admin-panel && npm run lint:fix",
-    "clean": "node scripts/clean.js",
-    "backup:db": "node scripts/backup-db.js",
-    "restore:db": "node scripts/restore-db.js"
-  },
-  "keywords": [
-    "license",
-    "authentication",
-    "security",
-    "socket",
-    "tls",
-    "c++",
-    "nodejs",
-    "express",
-    "admin-panel"
-  ],
-  "author": "Your Company",
+  "version": "2.0.0",
+  "private": true,
+  "description": "High-performance, server-side hardened software licensing system with Ed25519 signing, TLS 1.3 framed socket protocol, atomic floating seat leases, and encrypted streaming file vault",
   "license": "MIT",
+  "author": "Berke",
   "repository": {
     "type": "git",
-    "url": "https://github.com/yourcompany/secure-license-system.git"
+    "url": "https://github.com/berkeexrd/secure-license-system.git"
   },
-  "bugs": {
-    "url": "https://github.com/yourcompany/secure-license-system/issues"
-  },
-  "homepage": "https://github.com/yourcompany/secure-license-system#readme",
   "engines": {
-    "node": ">=16.0.0",
-    "npm": ">=8.0.0"
-  },
-  "devDependencies": {
-    "concurrently": "^8.2.0",
-    "cross-env": "^7.0.3",
-    "nodemon": "^3.0.1"
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
   },
   "workspaces": [
+    "packages/core",
     "server",
-    "admin-panel"
-  ]
+    "admin-panel",
+    "sdk/node"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint . && npm run lint --workspaces --if-present",
+    "lint:fix": "eslint . --fix && npm run lint:fix --workspaces --if-present",
+    "seed": "node packages/core/dist/db/seed.js",
+    "generate-certs": "node scripts/generate-certs.mjs",
+    "start": "node server/dist/index.js",
+    "setup": "node scripts/setup.mjs",
+    "start-all": "node scripts/start-all.mjs",
+    "build-client": "node scripts/build-client.mjs",
+    "backup-db": "node scripts/backup-db.mjs",
+    "restore-db": "node scripts/restore-db.mjs",
+    "bench": "node scripts/bench.mjs",
+    "clean": "node scripts/clean.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^22.20.7",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.12"
+  }
 }

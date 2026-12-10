@@ -1,191 +1,86 @@
-# Lisans Sunucusu
+# Secure License System v2.0 — Unified Server (`server/`)
 
-Bu dizin, güvenli yazılım lisanslama sistemi için Node.js socket sunucusunu içerir.
+The unified server runs both the **Fastify 5 HTTP API** (default `127.0.0.1:3000`) and the **TLS 1.3 Protocol v2 Framed Socket Server** (default `127.0.0.1:8443`) in a single low-latency Node.js 22 process backed by `@sls/core` and embedded **SQLite WAL**.
 
-## Özellikler
+---
 
-- **TLS Güvenli Bağlantı**: TLS 1.2 ile şifrelenmiş socket iletişimi
-- **Kimlik Doğrulama**: Kullanıcı adı/parola ve HWID tabanlı doğrulama
-- **Session Yönetimi**: HMAC imzalı session token'ları
-- **Dosya İndirme**: AES-256 ile şifrelenmiş dosya transferi
-- **Güvenlik Loglama**: Tüm güvenlik olaylarının detaylı loglanması
-- **Rate Limiting**: Brute force saldırılarına karşı koruma
+## Architecture Highlights
 
-## Gereksinimler
+- **HTTP Engine**: Fastify 5 with Pino redacted structured logging, strict Helmet CSP headers, explicit CORS allowlist, Zod request validation, double-submit CSRF protection (`HttpOnly; SameSite=Strict` admin sessions), and sliding-window rate limiters.
+- **Always-Signed Client Responses**: Every response under `/api/v1/client/*` and `/api/v1/licenses/*` (valid and error) is signed with active **Ed25519** (`X-License-Signature`, `Digest`, `X-Server-Time`, `X-Response-Nonce`, `Date`, plus **RFC 9421** `Content-Digest` / `Signature-Input` / `Signature` when `Accept-Signature` is sent). Compression is explicitly disabled on signed paths so `Digest` matches raw wire bytes identically.
+- **TLS 1.3 Framed Socket Server**: AEAD-only TLS 1.3/1.2 (`SSL_OP_NO_COMPRESSION`), pre-handshake TCP connection & IP-blacklist gating, 4-byte `uint32be` JSON framing (`64 KiB` incoming / `512 KiB` outgoing cap), signed `SERVER_HELLO`, X25519 + HKDF-SHA256 per-session AES-256-GCM keys, monotonic `seq`, and instant `SESSION_REVOKED` push via `RevocationBus`.
+- **Background Workers** (`server/src/workers/`):
+  - `lease-reaper.ts`: Reaps dead heartbeats according to policy `cull_strategy` (`DEACTIVATE_DEAD` vs `KEEP_DEAD`) and `resurrection_strategy`.
+  - `webhook-worker.ts`: Delivers Standard Webhooks (`whsec_...`) with exponential backoff + jitter through an SSRF-hardened DNS-pinned HTTP client (`redirect: 'error'`).
+  - `telemetry-batcher.ts`: Non-blocking async batching for `validation_logs` while admin security mutations flush audit entries synchronously.
 
-- Node.js 16.0.0+
-- MySQL 5.7+ veya MariaDB 10.3+
-- OpenSSL (TLS sertifikaları için)
+---
 
-## Kurulum
+## Configuration (`server/env.example`)
 
-1. Bağımlılıkları yükleyin:
+Copy `server/env.example` to `.env` (mode `0600`) for local development, or inject variables via your secret manager in production:
+
+| Variable | Default | Description |
+|---|---|---|
+| `NODE_ENV` | `development` | `development`, `test`, or `production` |
+| `SERVER_MODE` | `combined` | `combined`, `http`, or `socket` |
+| `HTTP_HOST` / `HTTP_PORT` | `127.0.0.1` / `3000` | Fastify HTTP bind host & port |
+| `TLS_ENABLED` | `true` | Enable Protocol v2 TLS socket listener |
+| `TLS_HOST` / `TLS_PORT` | `127.0.0.1` / `8443` | TLS socket bind host & port |
+| `TLS_MIN_VERSION` | `TLSv1.2` | Minimum TLS version (`TLSv1.2` or `TLSv1.3`; max always `TLSv1.3`) |
+| `TLS_CERT_PATH` / `TLS_KEY_PATH` | `./certificates/server.{crt,key}` | Server X.509 certificate & private key |
+| `DB_DIALECT` | `sqlite` | Embedded SQLite WAL (reference MySQL 8 & Postgres 16 DDL in `database/`) |
+| `DB_PATH` | `./data/license.db` | SQLite WAL database file path |
+| `VAULT_DIR` | `./data/vault` | AES-256-GCM encrypted file vault directory |
+| `STATIC_DIR` | `./admin-panel/dist` | Built Admin Console SPA static assets directory |
+| `MASTER_KEK`, `KEY_PEPPER`, `TOKEN_PEPPER` | auto-dev `.dev-secrets.json` | **Required in production**: 64-hex (32-byte) high-entropy CSPRNG keys |
+| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated explicit CORS allowlist |
+| `COOKIE_SECURE` | `auto` | `true` in production, `false` in local HTTP dev/test |
+| `CLOCK_SKEW_MS` | `300000` | Maximum allowed client/server timestamp skew (`±5 min`) |
+| `RATE_LIMIT_ENABLED` | `true` | Enable sliding-window IP/license/auth rate limiters |
+| `METRICS_TOKEN` | *(unset)* | Optional Bearer token for `GET /metrics` (else requires admin auth) |
+
+Generate production cryptographic keys:
+
 ```bash
-npm install
+node -e "for (const k of ['MASTER_KEK','KEY_PEPPER','TOKEN_PEPPER']) console.log(k + '=' + require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-2. Environment dosyasını oluşturun:
+---
+
+## Build, Seed, Run & Test
+
 ```bash
-cp env.example .env
-```
+# Build @sls/core and server
+npm run build
 
-3. `.env` dosyasını düzenleyin ve gerekli ayarları yapın.
+# Bootstrap SQLite schema & initial admin account
+npm run seed
 
-4. Veritabanını oluşturun:
-```bash
-mysql -u root -p < ../database/schema.sql
-mysql -u root -p < ../database/seed.sql
-```
+# Generate SAN-enabled development TLS certs
+npm run generate-certs
 
-5. TLS sertifikalarını oluşturun (development için):
-```bash
-cd ../certificates
-./generate_certificates.sh
-```
-
-## Çalıştırma
-
-### Development:
-```bash
-npm run dev
-```
-
-### Production:
-```bash
+# Start unified HTTP + TLS 1.3 server
 npm start
+# Or via launcher script (loads .env, checks /ready, prints endpoints & SPKI pin):
+node scripts/start-all.mjs
+
+# Run server test suite
+npm test
 ```
 
-## Yapılandırma
+---
 
-### Environment Değişkenleri
+## Health, Readiness & Metrics
 
-| Değişken | Açıklama | Varsayılan |
-|----------|----------|------------|
-| `SERVER_PORT` | Socket sunucu portu | 8443 |
-| `SERVER_HOST` | Sunucu IP adresi | 0.0.0.0 |
-| `DB_HOST` | Veritabanı sunucu adresi | localhost |
-| `DB_PASSWORD` | Veritabanı parolası | - |
-| `TOKEN_SECRET` | JWT imzalama anahtarı | - |
-| `ENCRYPTION_KEY` | Dosya şifreleme anahtarı | - |
-| `HMAC_KEY` | HMAC imzalama anahtarı | - |
+- `GET /health`: Fast (`< 1 ms`) liveness probe without DB queries.
+- `GET /ready`: Deep readiness probe checking SQLite connectivity, active Ed25519 signing key (`activeKid`), and TLS socket status (`tlsSocket: { enabled, listening, port }`). Returns `503` if degraded.
+- `GET /metrics`: Prometheus exposition format protected by `Authorization: Bearer <METRICS_TOKEN>`, an authenticated admin session, or an `admin:full` API key.
 
-### TLS Sertifikaları
+---
 
-Sunucu TLS sertifikaları gerektirir. Development için self-signed sertifikalar kullanabilirsiniz:
+## Verified Hot-Path Performance
 
-```bash
-# Sertifika dizinini oluştur
-mkdir -p ../certificates
-
-# Private key oluştur
-openssl genrsa -out ../certificates/server.key 2048
-
-# Certificate Signing Request oluştur
-openssl req -new -key ../certificates/server.key -out ../certificates/server.csr
-
-# Self-signed sertifika oluştur
-openssl x509 -req -days 365 -in ../certificates/server.csr -signkey ../certificates/server.key -out ../certificates/server.crt
-```
-
-## API Endpoints
-
-### Socket Mesajları
-
-#### AUTH_REQUEST
-```json
-{
-  "type": "AUTH_REQUEST",
-  "payload": {
-    "username": "kullanici_adi",
-    "password_hash": "sha256_hash",
-    "hwid": "hardware_id_hash",
-    "client_version": "1.0.0",
-    "nonce": "unique_nonce"
-  },
-  "timestamp": 1640995200000,
-  "nonce": "unique_nonce"
-}
-```
-
-#### AUTH_RESPONSE
-```json
-{
-  "type": "AUTH_RESPONSE",
-  "payload": {
-    "status": "ok",
-    "session_token": "jwt_token",
-    "allowed_fileids": ["file1", "file2"],
-    "server_time": 1640995200000,
-    "expires_at": 1640995500000
-  },
-  "timestamp": 1640995200000,
-  "nonce": "server_nonce"
-}
-```
-
-## Güvenlik
-
-### Kimlik Doğrulama
-- Parolalar bcrypt ile hashlenir
-- HWID kontrolü yapılır
-- Session token'ları HMAC ile imzalanır
-- Brute force koruması
-
-### Dosya Güvenliği
-- Dosyalar AES-256 ile şifrelenir
-- Chunk bazlı transfer
-- Checksum doğrulaması
-- Yetki kontrolü
-
-### Loglama
-- Tüm güvenlik olayları loglanır
-- Winston ile yapılandırılabilir log seviyeleri
-- Log rotasyonu
-
-## Monitoring
-
-### Log Dosyaları
-- `logs/server.log` - Genel sunucu logları
-- `logs/error.log` - Hata logları
-- `logs/security.log` - Güvenlik olayları
-- `logs/access.log` - Erişim logları
-
-### Metrikler
-- Aktif istemci sayısı
-- Session sayısı
-- İndirme istatistikleri
-- Hata oranları
-
-## Sorun Giderme
-
-### Bağlantı Sorunları
-- TLS sertifikalarını kontrol edin
-- Firewall ayarlarını kontrol edin
-- Port çakışması olup olmadığını kontrol edin
-
-### Veritabanı Sorunları
-- Bağlantı bilgilerini kontrol edin
-- Veritabanı servisinin çalıştığından emin olun
-- Tablo yapısının doğru olduğunu kontrol edin
-
-### Performans Sorunları
-- Connection pool ayarlarını optimize edin
-- Log seviyesini azaltın
-- Chunk boyutunu ayarlayın
-
-## Production Önerileri
-
-1. **Güvenlik**:
-   - Güçlü parolalar kullanın
-   - TLS sertifikalarını güncelleyin
-   - Rate limiting ayarlarını optimize edin
-
-2. **Performans**:
-   - Load balancer kullanın
-   - Database connection pool'u optimize edin
-   - Log rotasyonunu ayarlayın
-
-3. **Monitoring**:
-   - APM araçları kullanın
-   - Log aggregation sistemi kurun
-   - Alerting sistemi oluşturun
+Measured via `node scripts/bench.mjs --json` on Node `v22.23.5` (`linux/x64`):
+- Cached `POST /api/v1/client/validate` (1,000 requests): **p50 `1.40 ms`**, **p95 `1.90 ms`**, **p99 `5.82 ms`**, **mean `1.54 ms`** (`546.09 req/s` single-stream keep-alive with client-side Ed25519 verification).
+- Encrypted File Vault streaming (16 MiB × 3 runs): **`105.47 MiB/s`** with end-to-end SHA-256 verification and O(1) RAM buffering.

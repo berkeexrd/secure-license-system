@@ -1,0 +1,74 @@
+# Teamwork agent state (MUST stay untracked)
+.agents/
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Environment & auto-generated dev secrets
+.env
+.env.*
+!.env.example
+!env.example
+!**/*.env.example
+.dev-secrets.json
+**/.dev-secrets.json
+
+# TLS certificates & private keys (allow explicit test fixtures)
+certificates/*.key
+certificates/*.crt
+certificates/*.pem
+certificates/*.csr
+certificates/*.srl
+*.key
+*.pem
+*.p12
+*.pfx
+!tests/**/fixtures/**/*.pem
+!**/fixtures/*.pem
+
+# Runtime data, encrypted vault, backups & SQLite WAL artifacts
+data/
+files/
+backups/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.tmp
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Build artifacts
+dist/
+**/dist/
+build/
+client/build/
+*.tsbuildinfo
+.vite/
+
+# Test & coverage outputs
+coverage/
+**/coverage/
+.nyc_output/
+test-results/
+playwright-report/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+*~

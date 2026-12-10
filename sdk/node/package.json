@@ -1,0 +1,29 @@
+{
+  "name": "@sls/sdk-node",
+  "version": "2.0.0",
+  "description": "Zero-dependency Node.js / TypeScript client SDK for Secure License System v2.0 (Ed25519 signed HTTP/RFC 9421, TLS 1.3 Protocol v2, X25519+AES-256-GCM, offline .lic verification)",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo"
+  },
+  "dependencies": {}
+}

@@ -1,237 +1,43 @@
-# Admin Panel
+# Secure License System v2.0 — Admin Control Plane (`admin-panel/`)
 
-Bu dizin, güvenli yazılım lisanslama sistemi için Express.js tabanlı admin panelini içerir.
+The Admin Console is a single-page web application (SPA) built to `admin-panel/dist/` and served directly by the unified Fastify 5 server (`STATIC_DIR=./admin-panel/dist`) alongside `/api/v1/admin/*` and the authenticated SSE stream (`/api/v1/admin/realtime/stream`).
 
-## Özellikler
+---
 
-- **Kullanıcı Yönetimi**: Kullanıcı oluşturma, düzenleme, silme
-- **Dosya Yönetimi**: Dosya yükleme, düzenleme, silme
-- **Lisans Yönetimi**: Lisans sürelerini uzatma, iptal etme
-- **Dashboard**: Gerçek zamanlı istatistikler ve grafikler
-- **Güvenlik Logları**: Tüm güvenlik olaylarının takibi
-- **Session Yönetimi**: Admin oturum kontrolü
+## Security & Authentication Contract
 
-## Gereksinimler
+- **Zero Browser Token Storage**: Authentication tokens are **never** stored in `localStorage` or `sessionStorage`.
+- **Opaque Cookie Sessions**: Login (`POST /api/v1/admin/auth/login`) issues a server-backed opaque session cookie with `HttpOnly; SameSite=Strict` (and `Secure` whenever `COOKIE_SECURE=true` or `NODE_ENV=production`).
+- **TOTP 2FA**: Accounts with RFC 6238 TOTP enabled complete `POST /api/v1/admin/auth/verify-totp` (authenticator code or single-use hashed backup code), which performs session regeneration before granting full admin access.
+- **CSRF Protection**: All state-mutating requests (`POST`, `PATCH`, `PUT`, `DELETE`) MUST include the `X-CSRF-Token` header obtained from `GET /api/v1/admin/auth/session`.
+- **RBAC Enforcement**: Role-based access control (`super_admin`, `admin`, `reseller`, `support`, `auditor`) is enforced strictly server-side on every admin route.
 
-- Node.js 16.0.0+
-- MySQL 5.7+ veya MariaDB 10.3+
-- Socket sunucusu çalışıyor olmalı
+---
 
-## Kurulum
+## Views & Capabilities
 
-1. Bağımlılıkları yükleyin:
+- **Overview & Live Telemetry**: Real-time validation counts, active floating leases, anomaly alerts, disk/DB/WAL health, TLS certificate expiration, hot-path p50/p95 latency, and live SSE event feed.
+- **Licenses Vault**: Single & bulk Crockford Base32 license generation (up to 1,000 keys with one-time CSV/JSON export), lifecycle actions (`suspend`, `reinstate`, `freeze`, `unfreeze`, `extend`, `transfer`, `rotate`, `revoke`, `ban`, `reset-hwid`), entitlement overrides, audit history, and offline `.lic` certificate download.
+- **Machines & Live TLS Sessions**: Inspect active machine hardware components and live TLS 1.3 connections with one-click instant revocation (`DELETE /api/v1/admin/sessions/:id`).
+- **Products & Policies**: Multi-product isolation, emergency kill-switch toggle, SemVer version gating, binary SHA-256 allowlists, `STANDARD`/`STRICT` anti-enumeration mode, and reusable policy templates (`PERPETUAL`, `SUBSCRIPTION`, `TRIAL`, `FLOATING`, `NODE_LOCKED`, `METERED`).
+- **Encrypted File Vault**: Multipart streaming artifact upload (AES-256-GCM DEK encryption), role & entitlement gating, and sanitized download audit logs.
+- **Dynamic Runtime Variables & Secrets**: Product/policy/license/user scoped key-value settings with encrypted `is_secret` values and audited reveal workflow.
+- **Security Center**: Multi-dimensional blacklists (`ip`, `cidr`, `asn`, `hwid`, `component_hash`, `user_id`, `email_hash`, `key_prefix`, `username`), anomaly alert resolution, and hash-chained audit log verification (`GET /api/v1/admin/audit-logs/verify`).
+- **Webhooks, API Keys & JWKS**: Standard Webhooks CRUD + secret rotation + delivery replay, scoped `slsk_...` API keys, Ed25519 signing key rotation/revocation, and an in-browser Web Crypto Ed25519 signature verification playground.
+
+---
+
+## Building & Serving
+
+The unified server automatically serves `admin-panel/dist/` at `/` while reserving `/api/*`, `/.well-known/*`, `/health`, `/ready`, and `/metrics` exclusively for backend handlers:
+
 ```bash
-npm install
+# Build frontend assets (once Vite SPA workspace is present)
+npm --prefix admin-panel run build
+
+# Start unified server serving both API and Admin Console at http://127.0.0.1:3000/
+node scripts/start-all.mjs
+
+# Optional Vite hot-reload development mode (when Vite dev script is present)
+node scripts/start-all.mjs --dev
 ```
-
-2. Environment dosyasını oluşturun:
-```bash
-cp env.example .env
-```
-
-3. `.env` dosyasını düzenleyin ve gerekli ayarları yapın.
-
-4. Admin paneli başlatın:
-```bash
-npm start
-```
-
-## API Endpoints
-
-### Authentication
-
-#### POST /api/auth/login
-Admin girişi yapar.
-
-**Request:**
-```json
-{
-  "username": "admin",
-  "password": "password123"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Giriş başarılı",
-  "user": {
-    "id": 1,
-    "username": "admin",
-    "role": "admin"
-  },
-  "token": "jwt_token"
-}
-```
-
-#### POST /api/auth/logout
-Admin çıkışı yapar.
-
-#### GET /api/auth/session
-Mevcut session bilgilerini getirir.
-
-### Users
-
-#### GET /api/users
-Tüm kullanıcıları listeler.
-
-**Query Parameters:**
-- `page`: Sayfa numarası (varsayılan: 1)
-- `limit`: Sayfa başına kayıt (varsayılan: 20)
-- `q`: Arama terimi
-- `sort`: Sıralama alanı
-- `order`: Sıralama yönü (asc/desc)
-
-#### GET /api/users/:id
-Belirli kullanıcının detaylarını getirir.
-
-#### POST /api/users
-Yeni kullanıcı oluşturur.
-
-**Request:**
-```json
-{
-  "username": "testuser",
-  "password": "password123",
-  "role": "user",
-  "license_expiry": "2025-12-31T23:59:59Z",
-  "hwid": "optional_hwid_hash"
-}
-```
-
-#### PUT /api/users/:id
-Kullanıcı bilgilerini günceller.
-
-#### DELETE /api/users/:id
-Kullanıcıyı siler (soft delete).
-
-#### POST /api/users/:id/reset-password
-Kullanıcı parolasını sıfırlar.
-
-### Files
-
-#### GET /api/files
-Tüm dosyaları listeler.
-
-#### GET /api/files/:id
-Belirli dosyanın detaylarını getirir.
-
-#### POST /api/files/upload
-Yeni dosya yükler.
-
-**Form Data:**
-- `file`: Dosya
-- `fileid`: Dosya ID
-- `allowed_roles`: JSON array (["admin", "user"])
-- `description`: Açıklama
-
-#### PUT /api/files/:id
-Dosya bilgilerini günceller.
-
-#### DELETE /api/files/:id
-Dosyayı siler.
-
-### Dashboard
-
-#### GET /api/dashboard/overview
-Dashboard ana verilerini getirir.
-
-#### GET /api/dashboard/system-status
-Sistem durumunu getirir.
-
-#### GET /api/dashboard/security-events
-Güvenlik olaylarını listeler.
-
-#### GET /api/dashboard/charts/:type
-Grafik verilerini getirir.
-
-**Chart Types:**
-- `logins`: Giriş grafiği
-- `downloads`: İndirme grafiği
-- `errors`: Hata grafiği
-- `users`: Kullanıcı grafiği
-
-## Güvenlik
-
-### Authentication
-- JWT token tabanlı kimlik doğrulama
-- Session timeout kontrolü
-- Brute force koruması
-
-### Authorization
-- Role-based access control
-- Admin-only endpoints
-- Request validation
-
-### Rate Limiting
-- IP bazlı rate limiting
-- Endpoint bazlı limitler
-- Configurable limits
-
-## Frontend
-
-Admin paneli için basit bir HTML arayüzü sağlanmıştır. Production ortamında modern bir frontend framework (React, Vue.js, Angular) kullanılması önerilir.
-
-### Özellikler
-- Responsive tasarım
-- Real-time updates
-- Chart.js grafikleri
-- Bootstrap CSS framework
-
-## Monitoring
-
-### Log Files
-- `logs/admin.log` - Genel admin panel logları
-- `logs/admin-error.log` - Hata logları
-- `logs/admin-security.log` - Güvenlik olayları
-- `logs/admin-access.log` - Erişim logları
-
-### Metrics
-- Request/response times
-- Error rates
-- User activity
-- System performance
-
-## Sorun Giderme
-
-### Bağlantı Sorunları
-- Veritabanı bağlantı bilgilerini kontrol edin
-- Socket sunucusunun çalıştığından emin olun
-- Port çakışması olup olmadığını kontrol edin
-
-### Authentication Sorunları
-- JWT secret'ı kontrol edin
-- Session ayarlarını kontrol edin
-- Cookie ayarlarını kontrol edin
-
-### Performance Sorunları
-- Database connection pool'u optimize edin
-- Rate limiting ayarlarını kontrol edin
-- Log seviyesini azaltın
-
-## Production Önerileri
-
-1. **Güvenlik**:
-   - HTTPS kullanın
-   - Güçlü parolalar kullanın
-   - Regular security updates
-   - WAF (Web Application Firewall) kullanın
-
-2. **Performance**:
-   - Load balancer kullanın
-   - CDN kullanın
-   - Database indexing optimize edin
-   - Caching implementasyonu
-
-3. **Monitoring**:
-   - APM araçları kullanın
-   - Log aggregation sistemi
-   - Alerting sistemi
-   - Health checks
-
-4. **Backup**:
-   - Regular database backups
-   - File system backups
-   - Configuration backups
-   - Disaster recovery plan

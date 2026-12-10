@@ -1,0 +1,38 @@
+# Version control & agent state
+.git
+.gitignore
+.agents
+.github
+
+# Dependencies & build outputs
+node_modules
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+client/build
+coverage
+
+# Secrets, runtime data, certificates & logs
+.env
+.env.*
+!server/env.example
+!admin-panel/env.example
+.dev-secrets.json
+**/.dev-secrets.json
+certificates/*.key
+certificates/*.crt
+certificates/*.pem
+data
+backups
+logs
+*.db
+*.db-wal
+*.db-shm
+*.slsbk
+
+# Tests & editor artifacts
+tests/e2e
+.vscode
+.idea
+*.log
+*.tmp

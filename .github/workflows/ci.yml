@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node-core-server:
+    name: Core & Server (Node 22)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run typecheck
+      - name: Build Admin Console (when Vite SPA is present)
+        run: |
+          node -e "
+            const fs = require('fs'), cp = require('child_process');
+            const pkg = JSON.parse(fs.readFileSync('admin-panel/package.json', 'utf8'));
+            if (pkg.scripts && pkg.scripts.build) {
+              cp.execFileSync('npm', ['run', 'build'], { cwd: 'admin-panel', stdio: 'inherit' });
+            } else {
+              console.log('Skipping admin-panel build (no build script yet).');
+            }
+          "
+      - run: npm test
+
+  node-sdk:
+    name: Zero-Dep Node/TS SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx tsc -p sdk/node/tsconfig.json
+      - run: npx eslint sdk/node/src scripts
+      - name: Assert zero runtime dependencies in sdk/node
+        run: |
+          node -e "
+            const pkg = require('./sdk/node/package.json');
+            const deps = Object.keys(pkg.dependencies || {});
+            if (deps.length > 0) {
+              console.error('sdk/node must have zero runtime dependencies, found:', deps);
+              process.exit(1);
+            }
+          "
+      - run: node --test sdk/node/tests/*.test.mjs
+
+  cpp-client-linux:
+    name: C++17 SDK & CLI (Linux OpenSSL 3)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install CMake and OpenSSL 3 development headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ libssl-dev
+      - name: Build C++17 SDK/CLI and run CTest
+        run: node scripts/build-client.mjs --clean --build-type Release --test
+      - name: Smoke test CLI subcommands
+        run: |
+          ./client/build/license_cli --version
+          ./client/build/license_cli hwid --json
+
+  e2e-and-ops:
+    name: Ops Scripts, Benchmark & E2E
+    runs-on: ubuntu-latest
+    needs: [node-core-server, node-sdk, cpp-client-linux]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install CMake and OpenSSL 3
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ libssl-dev
+      - run: npm ci
+      - run: npm run build
+      - run: npx tsc -p sdk/node/tsconfig.json
+      - run: node scripts/build-client.mjs --build-type Release --test
+      - name: Verify shell script syntax & executable bits
+        run: |
+          bash -n scripts/*.sh
+          for f in scripts/*.sh; do test -x "$f"; done
+      - name: Verify backup, restore, clean dry-run & hot-path benchmark
+        run: |
+          TMP_OPS="$(mktemp -d)"
+          trap 'rm -rf "$TMP_OPS"' EXIT
+          node scripts/generate-certs.mjs --out "$TMP_OPS/certs" --cn localhost
+          DB_PATH="$TMP_OPS/license.db" node packages/core/dist/db/seed.js
+          node scripts/backup-db.mjs --db "$TMP_OPS/license.db" --out "$TMP_OPS/backup.slsbk" --json
+          node scripts/restore-db.mjs --in "$TMP_OPS/backup.slsbk" --verify-only --json
+          node scripts/restore-db.mjs --in "$TMP_OPS/backup.slsbk" --db "$TMP_OPS/restored.db" --force --json
+          node scripts/clean.mjs --dry-run
+          node scripts/bench.mjs --iterations 500 --file-mb 8 --assert-p95-ms 10 --json
+
+  docker-build:
+    name: Docker Image Build
+    runs-on: ubuntu-latest
+    needs: [node-core-server, node-sdk]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: false
+          load: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
