@@ -166,27 +166,34 @@ describe('Iteration 4 Precision Hardening Regression Suite (D1–D7)', () => {
     const t0 = 1_800_000_000_000;
 
     // 2. Mid-Argon2id changePassword() MUST abort disableTotp() with 401 UNAUTHORIZED.
-    // Calibrate delay d = 0.65 * T_verify where T_verify (~10x T_hash) guarantees:
-    //   T_hash < d < T_verify < T_verify + T_hash < d + T_verify
-    // so disableTotp() ALWAYS reads the old hash (tokenVersion === 1) and finishes verifyPassword
-    // well AFTER changePassword() has already committed the new hash & bumped tokenVersion.
+    // Give disableTotp() a ~20x slower stored Argon2id hash (64 MiB, t=12) while changePassword()
+    // verifies & replaces a default-cost hash (19 MiB, t=2) of the same password — eliminating
+    // wall-clock setTimeout races under parallel CI CPU contention.
     const u2 = await createTotpUser(ctx, t0, 'd1_chpw', 'OldPassword#2026!');
-    const tCalStart = performance.now();
+    const fastHash2 = (
+      ctx.db.prepare('SELECT password_hash FROM users WHERE id = ?').get(u2.user.id) as {
+        password_hash: string;
+      }
+    ).password_hash;
     const slowHash2 = await hashPassword('OldPassword#2026!', {
       memoryCost: 65536,
-      timeCost: 6,
+      timeCost: 12,
       parallelism: 1,
     });
-    const slowVerifyMs = performance.now() - tCalStart;
     ctx.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(slowHash2, u2.user.id);
+
     const code2 = totpCode(u2.secret, t0 + 60_000);
-    const chpwP = ctx.users.changePassword(u2.user.id, 'OldPassword#2026!', 'BrandNewUserPass#2026!');
-    await new Promise((r) => setTimeout(r, Math.max(40, Math.round(slowVerifyMs * 0.65))));
-    expect(ctx.users.getById(u2.user.id)?.tokenVersion).toBe(1);
+    // Synchronously snapshots row.password_hash = slowHash2 & token_version = 1, then yields on Argon2id
     const p2Err = ctx.users
       .disableTotp(u2.user.id, 'OldPassword#2026!', code2, t0 + 60_000)
       .then(() => null, (e: unknown) => e);
-    await chpwP;
+
+    // Swap DB row to default-cost hash of the same password (token_version still 1) so
+    // changePassword() deterministically finishes verify+hash+commit well before disableTotp() wakes.
+    ctx.db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(fastHash2, u2.user.id);
+    await ctx.users.changePassword(u2.user.id, 'OldPassword#2026!', 'BrandNewUserPass#2026!');
+    expect(ctx.users.getById(u2.user.id)?.tokenVersion).toBe(2);
+
     expect(await p2Err).toMatchObject({
       name: 'CoreError',
       code: 'UNAUTHORIZED',
