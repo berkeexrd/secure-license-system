@@ -11,7 +11,7 @@ import {
   loginAdmin,
 } from './admin-test-helpers.js';
 
-describe('M3 Admin Products, Kill-Switch, Entitlements & Policies', () => {
+describe('Admin Products, Kill-Switch, Entitlements & Policies', () => {
   const servers: TestServerHandle[] = [];
 
   async function spawn(tlsEnabled = false): Promise<TestServerHandle> {

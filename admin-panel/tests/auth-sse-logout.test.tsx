@@ -75,7 +75,7 @@ describe('AuthProvider & SseProvider C1 (pre-2FA 403) and C5 (logout SSE teardow
     document.cookie = 'sls_session_hint=; Path=/; Max-Age=0';
   });
 
-  it('C5 (T3-28): closes EventSource synchronously BEFORE POST /logout and emits zero 401 /auth/session probes', async () => {
+  it('closes EventSource synchronously BEFORE POST /logout and emits zero 401 /auth/session probes', async () => {
     const user = userEvent.setup();
     const callOrder: string[] = [];
 
@@ -150,7 +150,7 @@ describe('AuthProvider & SseProvider C1 (pre-2FA 403) and C5 (logout SSE teardow
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('C1 (T3-01): handles 403 TOTP_REQUIRED on /auth/session by keeping pending_totp when memory CSRF exists and forcing re-login when CSRF is absent', async () => {
+  it('handles 403 TOTP_REQUIRED on /auth/session by keeping pending_totp when memory CSRF exists and forcing re-login when CSRF is absent', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
       return new Response(
@@ -181,7 +181,7 @@ describe('AuthProvider & SseProvider C1 (pre-2FA 403) and C5 (logout SSE teardow
     });
   });
 
-  it('C5 (C2-DEFECT-D1): sibling-tab "Admin logged out" SSE disconnect immediately signs out via forceUnauthenticated() with 0 /auth/session probes', async () => {
+  it('sibling-tab "Admin logged out" SSE disconnect immediately signs out via forceUnauthenticated() with 0 /auth/session probes', async () => {
     const warnSpy = vi.spyOn(toast, 'warning').mockImplementation(() => '');
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
@@ -247,7 +247,7 @@ describe('AuthProvider & SseProvider C1 (pre-2FA 403) and C5 (logout SSE teardow
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
-  it('C5 (C2-DEFECT-D1): custom SOC kick reason containing "logged out" shows warning toast and runs refreshSession() to sign out', async () => {
+  it('custom SOC kick reason containing "logged out" shows warning toast and runs refreshSession() to sign out', async () => {
     const warnSpy = vi.spyOn(toast, 'warning').mockImplementation(() => '');
     let sessionCallCount = 0;
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (input) => {

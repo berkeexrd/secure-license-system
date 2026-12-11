@@ -1,150 +1,116 @@
-# Secure License System v2.0
+# Secure License System
 
-A server-side hardened, high-performance software licensing platform featuring **Ed25519 asymmetric response signing**, **TLS 1.3 Protocol v2 framed sockets**, **atomic floating seat leases**, **multi-component fuzzy HWID matching**, **encrypted streaming file vault**, **offline `.lic` certificates**, **instant live revocation**, and **cross-platform C++17 & zero-dependency Node.js/TypeScript SDKs**.
+Self-hosted software licensing server, admin console, and native client SDKs.
 
----
+All validation logic, license keys, secret variables, floating seats, and file vault decryption stay on the server. Clients treat local state as untrusted and verify every response against the server's Ed25519 public key (fetched from `/.well-known/jwks.json` or pinned in the binary).
 
-## Key Capabilities
+## Overview
 
-- **Server-Side Security First**: Zero client-side secrets. Every public client and server-to-server validation response (valid and invalid) is cryptographically signed with **RFC 8032 Ed25519** (`X-License-Signature` + optional **RFC 9421** `Signature-Input`/`Signature`) backed by **RFC 7517/8037 JWKS** (`/.well-known/jwks.json`) and zero-downtime key rotation.
-- **High Performance**: Built on **Fastify 5**, **SQLite WAL** (`better-sqlite3` with `BEGIN IMMEDIATE` atomic transactions + covering indexes), pre-parsed `KeyObject` signing, and a bounded LRU hot cache with synchronous epoch invalidation.
-- **Anti-Replay & Anti-Tamper**: Challenge-response nonces (`POST /api/v1/client/challenge`), strict clock-skew enforcement (`±300s` default), monotonic server-time & local `CLOCK_MONOTONIC` rollback guards, RFC 8032 canonical `S < L` scalar validation, and **Crockford Base32 MOD-1021** checksummed license keys stored solely as `HMAC-SHA256(KEY_PEPPER, canonical)`.
-- **Atomic Floating Seats & Borrowing**: `BEGIN IMMEDIATE` / `FOR UPDATE` seat checkout prevents TOCTOU over-allocation under parallel bursts; supports `PER_MACHINE`/`PER_INSTANCE` leasing, overage policies, heartbeat token rotation, dead-lease reaping & resurrection windows, and offline floating borrowing.
-- **Encrypted Streaming File Vault**: Per-file 256-bit DEKs wrapped by `MASTER_KEK` (AES-256-GCM), O(1) RAM streaming encryption/decryption/SHA-256 verification, single-use 30-second REST download tickets with `Range` support, and TLS 1.3 chunked AEAD transfers.
-- **Instant Live Revocation (`< 50 ms` target)**: Shared `RevocationBus` (in-process + Redis pub/sub adapter interface) evicts cached state synchronously and pushes signed `SESSION_REVOKED` frames over live TLS 1.3 sockets.
-- **Tamper-Evident Audit Chain & Hardened Webhooks**: SQL-trigger-protected hash-chained `audit_logs` with periodic Ed25519 checkpoints, Standard Webhooks (`whsec_...`) with strict SSRF DNS-pinning and redirect blocking, and Argon2id + TOTP 2FA + `HttpOnly; SameSite=Strict` + CSRF admin control plane.
+- **Signed responses**: Every HTTP response under `/api/v1/client/*` and `/api/v1/licenses/*` (including errors) is signed with Ed25519 (`X-License-Signature`, plus optional RFC 9421 `Signature-Input`/`Signature`).
+- **TLS 1.3 socket protocol**: Persistent framed binary protocol (`uint32be` JSON over TLS 1.3/1.2) with SPKI pinning, ephemeral X25519 + HKDF-SHA256 session keys, AES-256-GCM variables and file downloads, and live `SESSION_REVOKED` pushes.
+- **Floating seats & HWID**: Atomic seat checkout via SQLite `BEGIN IMMEDIATE` transactions, multi-component hardware fingerprinting (`EXACT`, `FUZZY_MOST`, `FUZZY_TWO`, `LOOSE`, `WEIGHTED_SCORE`), heartbeat lease renewal/rotation, and dead-lease reaping.
+- **Encrypted file vault**: Per-file 256-bit DEKs wrapped by `MASTER_KEK` (AES-256-GCM), streamed in constant memory with SHA-256 verification and single-use download tickets.
+- **Admin console & audit log**: React/Vite SPA served directly by Fastify (`HttpOnly; SameSite=Strict` cookies, CSRF tokens, TOTP 2FA, RBAC), append-only hash-chained `audit_logs` protected by SQL triggers, and SSRF-checked webhooks.
+- **Client SDKs & loaders**: C++17 SDK + CLI (`client/`), zero-dependency Node/TypeScript SDK (`sdk/node/`), and online loader examples in Rust and C++17 (`examples/`).
 
----
-
-## Measured Performance (`node scripts/bench.mjs --json`)
-
-Measured on Node `v22.23.5` (`linux/x64`, self-hosted SQLite WAL + HotCache, sequential keep-alive with inline Ed25519 verification):
-
-| Benchmark | Metric | Measured Result | Target |
-|---|---|---:|---:|
-| Cached `POST /api/v1/client/validate` (1,000 reqs) | **p50 latency** | `1.40 ms` | — |
-| Cached `POST /api/v1/client/validate` (1,000 reqs) | **p95 latency** | `1.90 ms` | `< 10 ms` |
-| Cached `POST /api/v1/client/validate` (1,000 reqs) | **p99 latency** | `5.82 ms` | — |
-| Cached `POST /api/v1/client/validate` (1,000 reqs) | **Mean / Throughput** | `1.54 ms` / `546.09 req/s` | — |
-| Client-side Ed25519 signature verify (1,000/1,000) | **Mean / p95** | `0.27 ms` / `0.34 ms` | — |
-| AES-256-GCM Vault Streaming (16 MiB × 3 runs) | **Throughput (SHA-256 verified)** | `105.47 MiB/s` | O(1) RAM |
-
-Run the benchmark locally at any time:
-
-```bash
-node scripts/bench.mjs --assert-p95-ms 10
-```
-
----
-
-## Repository Structure
+## Repository layout
 
 ```text
-secure-license-system/
-├── packages/core/       # Shared crypto (native node:crypto + Argon2id), SQLite WAL repos, services, HotCache, RevocationBus
-├── server/              # Unified Fastify 5 HTTP server + TLS 1.3 Protocol v2 framed socket server + background workers
-├── admin-panel/         # Admin Control Plane SPA (served statically by server/ when built to admin-panel/dist/)
-├── client/              # Cross-platform C++17 SDK (liblicense_sdk) + CLI (license_cli) + CTest (OpenSSL 3.0+)
-├── examples/            # Production online loader examples (Rust zero-crate OpenSSL 3 + C++17 SDK)
-├── sdk/node/            # Zero-runtime-dependency Node.js / TypeScript Client SDK (@sls/sdk-node)
-├── database/            # SQLite migrations & safe seed script + MySQL 8 & PostgreSQL 16 reference DDLs
-├── scripts/             # Cross-platform setup, launcher, C++ builder, encrypted DB backup/restore, cleaner, benchmark
-├── docs/                # Protocol v2 spec, Security Guide, REST API Reference, Architecture
-├── Dockerfile           # Multi-stage hardened non-root container (node:22-bookworm-slim, USER node)
-├── docker-compose.yml   # Production compose stack (sls-server + postgres:16-alpine + redis:7-alpine)
-└── .github/workflows/   # CI pipeline (core/server, zero-dep Node SDK, C++17 Linux/OpenSSL 3, ops/E2E, Docker)
+packages/core/       Shared crypto, SQLite WAL repos, services, hot cache, revocation bus
+server/              Fastify 5 HTTP API, TLS 1.3 socket server, background workers
+admin-panel/         React + Vite admin console (built to admin-panel/dist/)
+client/              C++17 static library (liblicense_sdk), CLI (license_cli), and CTest suite
+examples/            Online loader examples in Rust and C++17
+sdk/node/            Node.js / TypeScript client SDK (@sls/sdk-node, zero runtime deps)
+database/            SQLite schema, seed script, and MySQL 8 / PostgreSQL 16 reference schemas
+scripts/             Setup, local runner, C++ build helper, encrypted backup/restore, benchmark
+docs/                Architecture, wire protocol, REST API, and security notes
 ```
 
----
+## Requirements
 
-## Quick Start
+- Node.js 22+ and npm 10+
+- OpenSSL 3.0+ (for TLS cert generation, `client/`, and `examples/rust-loader/`)
+- CMake 3.16+ and a C++17 compiler (optional, for `client/` and `examples/cpp-loader/`)
+- Rust toolchain, edition 2021 (optional, for `examples/rust-loader/`)
 
-### Prerequisites
-
-- **Node.js** `>= 22.0.0` and **npm** `>= 10.0.0`
-- **OpenSSL** `3.0+` (for TLS certificate generation, C++17 SDK, and Rust loader)
-- **CMake** `>= 3.16` and a **C++17** compiler (`g++ 13+`, `clang++ 16+`, or MSVC 2022) — for `client/` and `examples/cpp-loader/`
-- **Rust** (`rustc` / `cargo`, edition 2021) — for `examples/rust-loader/` (zero external crates)
-
-### 1. Bootstrap, Build & Seed
+## Quick start
 
 ```bash
 npm install
 node scripts/setup.mjs
-```
-
-This creates runtime directories (`data/vault`, `logs`, `certificates`, `backups`), creates `.env` (mode `0600`) from `server/env.example`, generates SAN-enabled development TLS certificates (`certificates/server.crt` & `server.key`) with SPKI SHA-256 fingerprint, compiles `packages/core`, `server`, `sdk/node` (and `admin-panel` when built), and seeds SQLite with an initial admin account.
-
-### 2. Start the Unified Server
-
-```bash
 node scripts/start-all.mjs
 ```
 
-Default endpoints:
-- **HTTP API**: `http://127.0.0.1:3000/api/v1`
-- **Admin Console**: `http://127.0.0.1:3000/`
-- **JWKS Discovery**: `http://127.0.0.1:3000/.well-known/jwks.json`
-- **Health / Readiness**: `http://127.0.0.1:3000/health` & `/ready`
-- **TLS 1.3 Socket Server (Protocol v2)**: `tls://127.0.0.1:8443`
+`scripts/setup.mjs` initializes runtime directories (`data/vault`, `logs`, `certificates`, `backups`), copies `server/env.example` to `.env` (`0600`), generates a local dev TLS certificate with its SPKI SHA-256 pin, builds the workspaces, and seeds SQLite with an initial admin user.
 
-### 3. Build & Run the Production Online Loaders (Rust & C++17)
+Default local addresses:
 
-Both examples demonstrate full online-only enforcement: HWID collection, TLS 1.3 + SPKI pinning, Ed25519 signature verification, X25519 + HKDF-SHA256 + AES-256-GCM secret variables, encrypted streaming File Vault downloads, and instant (`< 50 ms`) live revocation.
+- HTTP API: `http://127.0.0.1:3000/api/v1`
+- Admin console: `http://127.0.0.1:3000/`
+- JWKS: `http://127.0.0.1:3000/.well-known/jwks.json`
+- Health / readiness: `http://127.0.0.1:3000/health`, `http://127.0.0.1:3000/ready`
+- TLS socket server: `tls://127.0.0.1:8443`
+
+## Building SDKs and loader examples
 
 ```bash
-# Rust Online Loader (zero external crates, links system OpenSSL 3)
+# C++17 SDK, CLI, and CTest
+node scripts/build-client.mjs --clean --test
+
+# Node / TypeScript SDK
+npx tsc -p sdk/node/tsconfig.json
+node --test sdk/node/tests/*.test.mjs
+
+# Rust online loader (no external crates; links system OpenSSL 3)
 cargo build --release --manifest-path examples/rust-loader/Cargo.toml
 ./examples/rust-loader/target/release/sls-rust-loader --help
 
-# C++17 Online Loader (links client/ license_sdk)
+# C++17 online loader
 cmake -S examples/cpp-loader -B examples/cpp-loader/build -DCMAKE_BUILD_TYPE=Release
 cmake --build examples/cpp-loader/build --parallel
 ./examples/cpp-loader/build/sls_cpp_loader --help
 ```
 
-### 4. Build & Test the C++17 SDK & Zero-Dependency Node/TS SDK
+## Benchmarks
 
-```bash
-node scripts/build-client.mjs --clean --test
-npx tsc -p sdk/node/tsconfig.json
-node --test sdk/node/tests/*.test.mjs
-```
+Run locally with `node scripts/bench.mjs --assert-p95-ms 10`. Sample numbers on Node 22 (`linux/x64`, SQLite WAL + in-memory cache, sequential keep-alive with client-side Ed25519 verification):
 
----
+| Workload | Metric | Result |
+|---|---|---:|
+| Cached `POST /api/v1/client/validate` (1,000 reqs) | p50 / p95 / p99 | `1.40 ms` / `1.90 ms` / `5.82 ms` |
+| Cached `POST /api/v1/client/validate` (1,000 reqs) | Mean / Throughput | `1.54 ms` / `546 req/s` |
+| Client-side Ed25519 verify | Mean / p95 | `0.27 ms` / `0.34 ms` |
+| AES-256-GCM vault stream (16 MiB x 3) | Throughput (SHA-256 verified) | `105.5 MiB/s` |
 
-## Operations & Maintenance
+## Common tasks
 
 | Task | Command |
 |---|---|
-| Generate / rotate dev TLS cert + print SPKI pin | `node scripts/generate-certs.mjs --out ./certificates --cn localhost --force` |
-| Online encrypted SQLite WAL backup (`.slsbk`) | `node scripts/backup-db.mjs --out ./backups` |
-| Verify encrypted backup integrity (no overwrite) | `node scripts/restore-db.mjs --in ./backups/<file>.slsbk --verify-only` |
-| Atomic backup restore (unlinks stale `-wal`/`-shm`) | `node scripts/restore-db.mjs --in ./backups/<file>.slsbk --force` |
-| Clean build artifacts (dry-run) | `node scripts/clean.mjs --dry-run` |
-| Run hot-path + streaming vault benchmark | `node scripts/bench.mjs --assert-p95-ms 10` |
+| Generate/rotate local dev cert & print SPKI pin | `node scripts/generate-certs.mjs --out ./certificates --cn localhost --force` |
+| Create encrypted SQLite backup (`.slsbk`) | `node scripts/backup-db.mjs --out ./backups` |
+| Verify backup integrity without restoring | `node scripts/restore-db.mjs --in ./backups/<file>.slsbk --verify-only` |
+| Restore encrypted backup | `node scripts/restore-db.mjs --in ./backups/<file>.slsbk --force` |
+| Preview build artifact cleanup | `node scripts/clean.mjs --dry-run` |
+| Run full test suite | `npm test` |
 
----
+## Docker
 
-## Production Docker Deployment
-
-Set all required 64-hex CSPRNG secrets (`MASTER_KEK`, `KEY_PEPPER`, `TOKEN_PEPPER`), `CORS_ORIGINS`, `POSTGRES_PASSWORD`, and `REDIS_PASSWORD` in your environment (never commit secrets), mount your TLS cert/key in `./certificates`, and run:
+Set 64-char hex keys for `MASTER_KEK`, `KEY_PEPPER`, and `TOKEN_PEPPER` along with `CORS_ORIGINS`, `POSTGRES_PASSWORD`, and `REDIS_PASSWORD`, mount your TLS cert/key in `./certificates`, and start the stack:
 
 ```bash
 docker compose up -d --build
 ```
 
-In `NODE_ENV=production`, the server fails closed at startup if any cryptographic key is missing, shorter than 32 bytes, low-entropy, or contains placeholder text.
+In `NODE_ENV=production`, the server refuses to start if any required secret is missing, shorter than 32 bytes, low-entropy, or looks like a placeholder.
 
----
+## Docs
 
-## Documentation
-
-- [Architecture Overview](docs/architecture.md)
-- [Protocol v2 Wire & Cryptographic Specification](docs/protocol.md)
-- [REST API Reference](docs/api-reference.md)
-- [Security & Hardening Guide](docs/security-guide.md)
-- [Server Operations Guide](server/README.md)
-- [Admin Console Guide](admin-panel/README.md)
-- [C++17 SDK & CLI Guide](client/README.md)
-- [Zero-Dependency Node/TS SDK Guide](sdk/node/README.md)
+- [Architecture](docs/architecture.md)
+- [Wire protocol & crypto spec](docs/protocol.md)
+- [REST API reference](docs/api-reference.md)
+- [Security guide](docs/security-guide.md)
+- [Server](server/README.md)
+- [Admin console](admin-panel/README.md)
+- [C++17 SDK & CLI](client/README.md)
+- [Node / TypeScript SDK](sdk/node/README.md)

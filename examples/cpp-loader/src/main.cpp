@@ -1,13 +1,5 @@
-// Secure License System — Enterprise C++17 Online Loader Example
-//
-// Demonstrates the full end-to-end server-side enforcement workflow:
-//   1. Cross-platform hardware fingerprinting (HWID + components)
-//   2. TLS 1.3 + SPKI SHA-256 certificate pinning + Ed25519 SERVER_HELLO verification
-//   3. Online authentication via X25519 ECDH + HKDF-SHA256 session key derivation
-//   4. AES-256-GCM encrypted server-held runtime variable retrieval
-//   5. Entitlement-gated, AEAD-streamed File Vault payload download + SHA-256 verification
-//   6. Real-time persistent session monitoring with instant (<50ms) server-side revocation handling
-//   7. Clean lease release on exit (no offline login or local trust)
+// C++17 online loader example using Protocol v2 over TLS 1.3.
+// Authenticates a license, fetches optional variables/files, keeps the lease alive, and logs out on exit.
 
 #include "crypto_utils.h"
 #include "hwid_utils.h"

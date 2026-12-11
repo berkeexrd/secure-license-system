@@ -18,7 +18,7 @@ export type VariablePatchResult =
   | { ok: false; errorKey: 'secretDowngradeRequiresValue' | 'noChanges' };
 
 /**
- * Builds a strict PATCH /api/v1/admin/variables/:id body complying with M3-B14:
+ * Builds a PATCH /api/v1/admin/variables/:id body:
  * - Never sends an empty `{}` body.
  * - For an existing secret variable, omits `value` when blank (preserves encrypted ciphertext).
  * - Blocks toggling `isSecret` from true -> false unless a replacement `value` is provided.

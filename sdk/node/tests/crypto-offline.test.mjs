@@ -359,7 +359,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     assert.throws(() => dec.push(Buffer.from([0, 0, 0, 0])), ProtocolError);
   });
 
-  it('C1-05: verifyOfflineCert and LicenseClient.verifyOfflineCert safely return MALFORMED_PEM on null/non-object/array inputs', () => {
+  it('verifyOfflineCert and LicenseClient.verifyOfflineCert safely return MALFORMED_PEM on null/non-object/array inputs', () => {
     const client = new LicenseClient({
       baseUrl: 'http://127.0.0.1:1',
       product: 'demo',
@@ -383,7 +383,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     assert.equal(withNullOpts.code, 'MALFORMED_PEM');
   });
 
-  it('F20-PARITY-01: isForbiddenHardwarePlaceholder matches @sls/core OEM & dummy hardware filter', () => {
+  it('isForbiddenHardwarePlaceholder matches @sls/core OEM & dummy hardware filter', () => {
     const forbidden = [
       '',
       '   ',
@@ -436,7 +436,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     }
   });
 
-  it('C4 (T3-20): verifies matching domain PEM headers & ISO-8601 expires_at and rejects mismatched headers or invalid ISO timestamps fail-closed', () => {
+  it('verifies matching domain PEM headers & ISO-8601 expires_at and rejects mismatched headers or invalid ISO timestamps fail-closed', () => {
     const kp = createTestEd25519();
     const nowMs = 1_900_000_000_000;
     const licKey = 'SLS-008J4-CT4AN-K7F24-SNAXW-SQFEZ-QC';
@@ -637,7 +637,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     }
   });
 
-  it('T4-07 & Advisory #3: verifyOfflineCert emits code===reason on failures, supports certificate/domain aliases, and enforces safe non-negative refresh_seq', () => {
+  it('verifyOfflineCert emits code===reason on failures, supports certificate/domain aliases, and enforces safe non-negative refresh_seq', () => {
     const kp = createTestEd25519();
     const body = 'M4N5P6Q7R8S9T2V3W4X5Y6Z7A';
     const check = computeLicenseKeyCheck('SLS', body);
@@ -752,7 +752,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     }
   });
 
-  it('C1-I2-01: verifySignedCrl, verifyOfflineCert({ crl }), and live LicenseHttpClient.fetchCrl fail closed without TypeError on unsafe epochs, bad elements/dates, and lone UTF-16 surrogates', async () => {
+  it('verifySignedCrl, verifyOfflineCert({ crl }), and live LicenseHttpClient.fetchCrl fail closed without TypeError on unsafe epochs, bad elements/dates, and lone UTF-16 surrogates', async () => {
     const kp = createTestEd25519();
     const kr = new Ed25519KeyRing({ publicKey: kp.publicKey });
     const nowMs = 1_900_000_000_000;
@@ -989,7 +989,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     }
   });
 
-  it('T5-C1-06: Ed25519KeyRing.loadJwks skips expired and malformed retiring keys while keeping active and non-expired retiring keys', () => {
+  it('Ed25519KeyRing.loadJwks skips expired and malformed retiring keys while keeping active and non-expired retiring keys', () => {
     const activeKp = createTestEd25519();
     const retiringValidKp = createTestEd25519();
     const retiringExpiredKp = createTestEd25519();
@@ -1051,7 +1051,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     assert.equal(kr.has(retiringBadDateKp.kid), false);
   });
 
-  it('T5-C1-09: verifyRfc9421ResponseSignature rejects Object.prototype tokens with MALFORMED_SIGNATURE_HEADER', () => {
+  it('verifyRfc9421ResponseSignature rejects Object.prototype tokens with MALFORMED_SIGNATURE_HEADER', () => {
     const kp = createTestEd25519();
     const rawBody = Buffer.from('{"ok":true}', 'utf8');
     const contentDigest = `sha-256=:${crypto.createHash('sha256').update(rawBody).digest('base64')}:`;
@@ -1081,7 +1081,7 @@ describe('Zero-dep SDK crypto, JCS, offline certs, ClockGuard, HWID & framing', 
     }
   });
 
-  it('T5-P1-01: LicenseHttpClient.fetchJwks throws typed SignatureVerificationError(INVALID_JWKS) on non-JSON / truncated HTTP 200 MITM responses', async () => {
+  it('LicenseHttpClient.fetchJwks throws typed SignatureVerificationError(INVALID_JWKS) on non-JSON / truncated HTTP 200 MITM responses', async () => {
     let bodyToServe = '<html><body>MITM captive portal</body></html>';
     const mitmServer = http.createServer((_req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' });

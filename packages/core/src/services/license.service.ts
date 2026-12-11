@@ -1255,7 +1255,7 @@ export class LicenseService {
           ? addSecondsIso(nowMs, row.frozen_remaining_sec)
           : row.expires_at;
       // Preserve running-clock resumption semantics (e.g. FROM_CREATION subscriptions whose
-      // paused `frozen_remaining_sec` countdown resumes as `'active'`, per T1-F03-05), while
+      // paused `frozen_remaining_sec` countdown resumes as `'active'`), while
       // restoring never-used lazy-expiry/perpetual licenses (`nextExpiresAt === null`) via
       // `determineRestoredStatus()` so unused licenses stay `'inactive'`.
       const nextStatus: LicenseStatus =

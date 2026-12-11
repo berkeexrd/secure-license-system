@@ -104,7 +104,7 @@ describe('RBAC navigation & segment-boundary route matching', () => {
   });
 });
 
-describe('DataTable localized Columns dropdown (M4-B08)', () => {
+describe('DataTable localized Columns dropdown', () => {
   it('displays localized header labels rather than raw camelCase column IDs', async () => {
     const user = userEvent.setup();
     interface Row {

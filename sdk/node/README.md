@@ -1,48 +1,24 @@
-# `@sls/sdk-node` — Zero-Dependency Node.js / TypeScript Client SDK
+# `@sls/sdk-node`
 
-Official client SDK for **Secure License System v2.0** built strictly on Node.js 22 built-ins (`node:crypto`, `node:tls`, `node:net`, `node:fs`, `node:os`, `node:events`, `node:stream`, global `fetch`) with **zero runtime dependencies** (`"dependencies": {}`).
+Node.js / TypeScript client SDK built solely on Node 22 built-ins (`node:crypto`, `node:tls`, `node:net`, `node:fs`, `node:os`, `node:events`, `node:stream`, global `fetch`) with zero runtime dependencies.
 
----
+## API overview
 
-## Features
+- `LicenseHttpClient`: Covers `/api/v1/client/*`, `/.well-known/jwks.json`, and `/api/v1/products/:id/crl`. Verifies Ed25519 (`X-License-Signature`, optional RFC 9421 via `requestRfc9421: true`) over raw response bytes before parsing JSON, checks `Digest`, `X-Response-Nonce`, clock skew, and monotonic `lastSeenServerTimeMs`, refreshes JWKS automatically on unknown `kid`, decrypts X25519-wrapped variables, streams `downloadFile()` with `X-Content-SHA256` verification, and manages heartbeat loops with rotated `leaseToken` tracking.
+- `LicenseTlsClient` (`EventEmitter`): Protocol v2 `uint32be`-framed TLS 1.3/1.2 client with SPKI pinning (`pinSpkiSha256`), Ed25519 verification on every server frame, streaming AES-256-GCM downloads, and `'revoked'` events on `SESSION_REVOKED`.
+- Offline & HWID helpers: `verifyOfflineLicenseCert`, `createOfflineActivationRequest`, `ClockGuard`, `FileClockStateStore`, `Ed25519KeyRing`, and `collectHwid`.
 
-- **`LicenseHttpClient`**:
-  - Supports all 16 `/api/v1/client/*` routes plus `GET /.well-known/jwks.json` and `GET /api/v1/products/:id/crl`.
-  - Automatically verifies **Ed25519** (`X-License-Signature`) over raw wire bytes before `JSON.parse()`, enforces RFC 8032 canonical `S < L`, validates `Digest`, `X-Response-Nonce`, clock skew, and monotonic `lastSeenServerTimeMs` rollback protection.
-  - Supports optional strict **RFC 9421** HTTP Message Signatures (`requestRfc9421: true`).
-  - Rate-limited, deduplicated JWKS refresh-on-miss for zero-downtime key rotation (validating RFC 7638 `kid` thumbprints and skipping `status === 'revoked'` keys).
-  - Automatic ephemeral **X25519 + HKDF-SHA256 + AES-256-GCM** decryption for `activate`, `login`, and `getVariables`.
-  - O(1) RAM streaming `downloadFile()` with `X-Content-SHA256` verification, Range support, atomic rename, and automatic temp-file cleanup on mismatch.
-  - Managed `startHeartbeatLoop()` / `stopHeartbeatLoop()` tracking rotated `leaseToken` values.
-- **`LicenseTlsClient`** (`EventEmitter`):
-  - Full Protocol v2 `uint32be` framed TLS 1.3/1.2 AEAD-only client with SHA-256 SPKI certificate pinning (`pinSpkiSha256`).
-  - Verifies Ed25519 + `S < L` + clock skew/rollback on `SERVER_HELLO` and every server frame.
-  - Streaming multi-chunk & 0-byte AES-256-GCM downloads with SHA-256 verification and real-time `'revoked'` events on `SESSION_REVOKED`.
-- **Offline Verification & HWID**:
-  - `verifyOfflineLicenseCert(pem, opts)` across all 4 domains (`license`, `machine`, `borrow`, `refresh`), both algorithms (`aes-256-gcm+ed25519`, `base64+ed25519`), Crockford Base32 key normalization, optional signed CRL enforcement, and `ClockGuard` / mode-`0600` HMAC `FileClockStateStore`.
-  - `createOfflineActivationRequest(opts)` for air-gapped `.req` workflows.
-  - `collectHwid(productScope?)` cross-platform multi-component hardware fingerprinter.
-
----
-
-## Build & Test
+## Build and test
 
 ```bash
-# Compile TypeScript -> sdk/node/dist/index.js + index.d.ts
 npx tsc -p sdk/node/tsconfig.json
-
-# Lint with zero errors and zero warnings
 npx eslint sdk/node/src
-
-# Run 3-layer test suite (crypto/offline, active MITM security, live M2 server integration)
 node --test sdk/node/tests/*.test.mjs
 ```
 
----
+## Examples
 
-## Usage Examples
-
-### HTTP Client (Ed25519 + RFC 9421 + X25519 Variables)
+### HTTP client
 
 ```ts
 import { collectHwid, LicenseHttpClient } from '@sls/sdk-node';
@@ -64,11 +40,11 @@ const act = await client.activate({
 
 if (act.body.valid && act.body.data) {
   console.log('Lease active until:', act.body.data.expiresAt);
-  console.log('Decrypted runtime variables:', act.body.data.variables);
+  console.log('Variables:', act.body.data.variables);
 }
 ```
 
-### TLS 1.3 Socket Client (SPKI Pinning + Live Revocation)
+### TLS 1.3 socket client
 
 ```ts
 import fs from 'node:fs';
@@ -84,7 +60,7 @@ const tlsClient = new LicenseTlsClient({
 });
 
 tlsClient.on('revoked', ({ code, reason }) => {
-  console.error(`Session revoked immediately (${code}): ${reason}`);
+  console.error(`Session revoked (${code}): ${reason}`);
 });
 
 await tlsClient.connect();
@@ -99,7 +75,7 @@ await tlsClient.downloadFile('app-bundle', './app-bundle.bin');
 await tlsClient.logout();
 ```
 
-### Offline `.lic` Verification with Persistent Clock Guard
+### Offline `.lic` verification
 
 ```ts
 import fs from 'node:fs';

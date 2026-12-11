@@ -1,14 +1,5 @@
-//! Secure License System — Enterprise Rust Online Loader Example
-//!
-//! Zero external crates (links system OpenSSL 3 `libssl` + `libcrypto`).
-//! Demonstrates the complete online-only server-side security workflow:
-//!   1. Hardware fingerprinting (HWID + hardware component hashes)
-//!   2. TLS 1.3 + optional SPKI SHA-256 certificate pinning + Ed25519 SERVER_HELLO verify
-//!   3. Online authentication via X25519 ECDH + HKDF-SHA256 session key derivation
-//!   4. AES-256-GCM encrypted server-held runtime variable retrieval
-//!   5. Entitlement-gated, AEAD-streamed File Vault payload download + SHA-256 verification
-//!   6. Live persistent TLS session monitoring with instant (<50 ms) server-side revocation handling
-//!   7. Clean graceful lease release on exit (no offline login)
+//! Rust online loader example using Protocol v2 over TLS 1.3 (links system OpenSSL 3).
+//! Authenticates a license, fetches optional variables/files, keeps the lease alive, and logs out on exit.
 
 mod crypto;
 mod hwid;

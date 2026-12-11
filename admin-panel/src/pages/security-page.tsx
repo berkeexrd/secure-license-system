@@ -81,7 +81,7 @@ export function SecurityPage() {
   );
   const effectiveTab = resolveSecurityTab(activeTab, canViewAudit);
 
-  // Sync ?tab= changes safely against allowed tabs (M4-B10)
+  // Sync ?tab= changes against allowed tabs
   useEffect(() => {
     const requested = searchParams.get('tab');
     if (requested) {
@@ -845,7 +845,7 @@ export function SecurityPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Audit Log Detail SlideOverDrawer (M4-P02) */}
+      {/* Audit log detail drawer */}
       <SlideOverDrawer
         open={Boolean(selectedAudit)}
         onOpenChange={(open) => {

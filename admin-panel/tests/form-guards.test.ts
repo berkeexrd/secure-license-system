@@ -12,7 +12,7 @@ import { translateDomainStatus } from '@/components/ui/status-helpers';
 import { en, type TranslationKey } from '@/i18n/en';
 import { tr } from '@/i18n/tr';
 
-describe('buildVariablePatchPayload (M4-B01)', () => {
+describe('buildVariablePatchPayload', () => {
   it('omits value when editing an existing secret and leaving value blank', () => {
     const res = buildVariablePatchPayload(
       { value: '••••••••', isSecret: true, requiredEntitlement: null },
@@ -52,7 +52,7 @@ describe('buildVariablePatchPayload (M4-B01)', () => {
   });
 });
 
-describe('parseCustomHeadersJson (M4-B02)', () => {
+describe('parseCustomHeadersJson', () => {
   it('returns undefined when blank', () => {
     expect(parseCustomHeadersJson('   ')).toEqual({ ok: true, headers: undefined });
   });
@@ -80,7 +80,7 @@ describe('parseCustomHeadersJson (M4-B02)', () => {
   });
 });
 
-describe('buildPolicyPatchPayload (M4-B03)', () => {
+describe('buildPolicyPatchPayload', () => {
   it('strips immutable productId and model while keeping all policy knobs and entitlementIds', () => {
     const patch = buildPolicyPatchPayload({
       productId: 'prod-1',
@@ -103,7 +103,7 @@ describe('buildPolicyPatchPayload (M4-B03)', () => {
   });
 });
 
-describe('resolveOfflineCertIncludeSecrets (M4-B05)', () => {
+describe('resolveOfflineCertIncludeSecrets', () => {
   it('returns false whenever algorithm is base64+ed25519 even if previously checked', () => {
     expect(resolveOfflineCertIncludeSecrets('base64+ed25519', true, 'super_admin')).toBe(false);
     expect(resolveOfflineCertIncludeSecrets('base64+ed25519', true, 'admin')).toBe(false);
@@ -117,7 +117,7 @@ describe('resolveOfflineCertIncludeSecrets (M4-B05)', () => {
   });
 });
 
-describe('resolveSecurityTab (M4-B10) & SSE rotation helper (M4-B06)', () => {
+describe('resolveSecurityTab & SSE rotation helper', () => {
   it('falls back to anomalies when support requests ?tab=audit', () => {
     expect(resolveSecurityTab('audit', false)).toBe('anomalies');
     expect(resolveSecurityTab('unknown', false)).toBe('anomalies');
@@ -142,7 +142,7 @@ describe('resolveSecurityTab (M4-B10) & SSE rotation helper (M4-B06)', () => {
   });
 });
 
-describe('translateDomainStatus (M4-B08)', () => {
+describe('translateDomainStatus', () => {
   const tEn = (k: TranslationKey) => en[k];
   const tTr = (k: TranslationKey) => tr[k];
 

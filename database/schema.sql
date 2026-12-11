@@ -1,15 +1,11 @@
--- =============================================================================
--- Secure License System v2.0 — Reference MySQL 8.0+ Schema (29 Tables)
+-- Secure License System - MySQL 8.0+ Schema
 -- Usage: mysql -u <user> -p <database> < database/schema.sql
 --
--- Design invariants:
---   - All 29 tables match database/schema.sqlite.sql and PROJECT.md §2
---   - Idempotent CREATE TABLE IF NOT EXISTS; no hardcoded USE or SET GLOBAL
---   - DATETIME(3) everywhere (no TIMESTAMP Y2038 hazard)
---   - Zero B-tree indexes on JSON columns; zero redundant duplicate UNIQUE indexes
---   - STORED generated column `active_fileid` emulates partial unique active fileid
---   - audit_logs has zero cascading FKs + BEFORE UPDATE/DELETE immutability triggers
--- =============================================================================
+-- Notes:
+--   - Matches database/schema.sqlite.sql table and column definitions
+--   - Uses DATETIME(3) to avoid TIMESTAMP Y2038 limits
+--   - Uses a STORED generated column (active_fileid) for partial unique file IDs
+--   - audit_logs has no cascading deletes and enforces immutability via triggers
 
 -- 1. signing_keys
 CREATE TABLE IF NOT EXISTS signing_keys (

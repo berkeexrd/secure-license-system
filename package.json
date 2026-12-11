@@ -2,7 +2,7 @@
   "name": "secure-license-system",
   "version": "2.0.0",
   "private": true,
-  "description": "High-performance, server-side hardened software licensing system with Ed25519 signing, TLS 1.3 framed socket protocol, atomic floating seat leases, and encrypted streaming file vault",
+  "description": "Software licensing server, admin console, and client SDKs",
   "license": "MIT",
   "author": "Berke",
   "repository": {

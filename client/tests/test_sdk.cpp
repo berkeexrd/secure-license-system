@@ -506,7 +506,7 @@ void testOfflineLicenseCerts() {
     auto vrExp = sls::verifyOfflineCertPem(*refPem, kr, expOpts);
     CHECK(!vrExp.valid && vrExp.reason == "CERT_EXPIRED", "detect CERT_EXPIRED");
 
-    // C4 (T3-20): Domain-matched PEM headers, mismatched/unknown header rejection, and ISO-8601 UTC expires_at
+    // Domain-matched PEM headers, mismatched/unknown header rejection, and ISO-8601 UTC expires_at
     CHECK(machPem->rfind("-----BEGIN MACHINE CERTIFICATE-----\n", 0) == 0, "machine cert uses MACHINE CERTIFICATE header");
     CHECK(refPem->rfind("-----BEGIN REFRESH CERTIFICATE-----\n", 0) == 0, "refresh cert uses REFRESH CERTIFICATE header");
 
@@ -664,7 +664,7 @@ void testOfflineLicenseCerts() {
     auto vrBadType = sls::verifyOfflineCertPem(*badTypePem, kr, isoOpts);
     CHECK(!vrBadType.valid && vrBadType.reason == "MALFORMED_ENVELOPE", "non-number/non-string expires_at fails closed");
 
-    // C1-I2-02: Omitted or non-string machine_fingerprint MUST fail closed with FINGERPRINT_MISMATCH
+    // Omitted or non-string machine_fingerprint MUST fail closed with FINGERPRINT_MISMATCH
     // (3-runtime parity with @sls/core & @sls/sdk-node), while JSON null (unbound) passes cleanly.
     {
         sls::OfflineCertVerifyOptions fpCheckOpts;
@@ -1144,16 +1144,16 @@ void testTlsHardeningRegressions() {
 
     // Modes: 0 = normal hello-only, 1 = low-order all-zero X25519, 2 = KeyUpdate + logout,
     //        3 = KeyUpdate + SESSION_REVOKED, 4 = INT64_MIN server_time, 5 = (localNow - 2^63) server_time,
-    //        6 = SESSION_REVOKED + post-revocation byte check (BUG-M5-C4-01 / BUG-M5-C5-01),
-    //        7 = peer close_notify on HEARTBEAT (BUG-M5-C4-02),
-    //        8 = partial 2B header + close_notify during waitAndMonitor (BUG-M5-C4-02),
-    //        9 = tampered Ed25519 frame during waitAndMonitor (BUG-M5-C4-02),
+    //        6 = SESSION_REVOKED + post-revocation byte check,
+    //        7 = peer close_notify on HEARTBEAT,
+    //        8 = partial 2B header + close_notify during waitAndMonitor,
+    //        9 = tampered Ed25519 frame during waitAndMonitor,
     //       10 = DEACTIVATE_RESPONSE + immediate peer close_notify,
-    //       11 = DOWNLOAD_META + valid chunk #0 + mid-download SESSION_REVOKED (BUG-M5-C5-02),
-    //       12 = HEARTBEAT_RESPONSE { valid: false } + post-revocation byte check (BUG-M5-C5-03),
-    //       13 = DOWNLOAD_META + bad GCM chunk #0 + trailing chunk #1 & COMPLETE (BUG-M5-C5-04),
-    //       14 = tampered Ed25519 HEARTBEAT_RESPONSE (BUG-M5-C5-04),
-    //       15 = mid-frame 2B header + stall on HEARTBEAT (BUG-M5-C5-04)
+    //       11 = DOWNLOAD_META + valid chunk #0 + mid-download SESSION_REVOKED,
+    //       12 = HEARTBEAT_RESPONSE { valid: false } + post-revocation byte check,
+    //       13 = DOWNLOAD_META + bad GCM chunk #0 + trailing chunk #1 & COMPLETE,
+    //       14 = tampered Ed25519 HEARTBEAT_RESPONSE,
+    //       15 = mid-frame 2B header + stall on HEARTBEAT
     std::atomic<int> mode{0};
     std::atomic<int> leakedAuthBytes{0};
     std::atomic<int> postRevBytes{0};
@@ -1647,7 +1647,7 @@ void testTlsHardeningRegressions() {
               "INT64_MAX issued_at rejected fail-closed with MALFORMED_ENVELOPE");
     }
 
-    // H. BUG-M5-C4-01: Throwing RevocationCallback on SESSION_REVOKED still closes socket & cleanses key
+    // H. Throwing RevocationCallback on SESSION_REVOKED still closes socket & cleanses key
     {
         mode.store(6);
         postRevBytes.store(0);
@@ -1696,7 +1696,7 @@ void testTlsHardeningRegressions() {
         CHECK(postRevBytes.load() == 0, "server received 0 post-revocation bytes");
     }
 
-    // I. BUG-M5-C4-02 EDGE-1: Peer clean SSL_shutdown (close_notify) during heartbeat() closes & wipes session
+    // I. Peer clean SSL_shutdown (close_notify) during heartbeat() closes & wipes session
     {
         mode.store(7);
         sls::TlsSocketClient cli(kr);
@@ -1718,7 +1718,7 @@ void testTlsHardeningRegressions() {
               "subsequent heartbeat fails locally with UNAUTHORIZED");
     }
 
-    // J. BUG-M5-C4-02 EDGE-2: Partial 2B frame header + SSL_shutdown in waitAndMonitor() closes & wipes session
+    // J. Partial 2B frame header + SSL_shutdown in waitAndMonitor() closes & wipes session
     {
         mode.store(8);
         sls::TlsSocketClient cli(kr);
@@ -1740,7 +1740,7 @@ void testTlsHardeningRegressions() {
               "subsequent heartbeat fails locally with UNAUTHORIZED after partial-frame disconnect");
     }
 
-    // K. BUG-M5-C4-02 EDGE-3: Tampered frame in waitAndMonitor() closes & wipes session
+    // K. Tampered frame in waitAndMonitor() closes & wipes session
     {
         mode.store(9);
         sls::TlsSocketClient cli(kr);
@@ -1791,7 +1791,7 @@ void testTlsHardeningRegressions() {
         return f.good();
     };
 
-    // M. BUG-M5-C5-01 / BUG-M5-R5-01: Re-entrant self-unregistering capturing RevocationCallback
+    // M. Re-entrant self-unregistering capturing RevocationCallback
     //    (>64B captured std::string) calling setRevocationCallback(nullptr) & reading captured state
     //    must complete cleanly without AddressSanitizer heap-use-after-free.
     {
@@ -1828,7 +1828,7 @@ void testTlsHardeningRegressions() {
         CHECK(postRevBytes.load() == 0, "0 post-revocation bytes after self-unregistering callback");
     }
 
-    // N. BUG-M5-C5-02: Throwing RevocationCallback on SESSION_REVOKED arriving mid-downloadFile()
+    // N. Throwing RevocationCallback on SESSION_REVOKED arriving mid-downloadFile()
     //    after chunk #0 is written to `.tmp` must unconditionally close & unlink `.tmp` (0 residue).
     {
         const std::string outPath =
@@ -1868,7 +1868,7 @@ void testTlsHardeningRegressions() {
         std::remove(tmpPath.c_str());
     }
 
-    // O. BUG-M5-C5-03: HEARTBEAT_RESPONSE { valid: false } performs full revocation teardown,
+    // O. HEARTBEAT_RESPONSE { valid: false } performs full revocation teardown,
     //    invokes capturing self-unregistering callback once, and rejects subsequent heartbeat locally.
     {
         mode.store(12);
@@ -1912,7 +1912,7 @@ void testTlsHardeningRegressions() {
         CHECK(postRevBytes.load() == 0, "0 bytes sent after HEARTBEAT_RESPONSE valid=false teardown");
     }
 
-    // P. BUG-M5-C5-04: Fail-closed teardown on mid-download GCM failure, tampered Ed25519
+    // P. Fail-closed teardown on mid-download GCM failure, tampered Ed25519
     //    heartbeat frame, and mid-frame readExact() timeout.
     {
         // P1: Bad AES-256-GCM tag on chunk #0 while server keeps streaming chunk #1 + COMPLETE
@@ -2007,7 +2007,7 @@ void testTlsHardeningRegressions() {
 #endif
 }
 
-// 15. Sticky ClockGuard watermark tamper & corruption protection (BUG-M5-C3-01) + SPKI pin helper
+// 15. Sticky ClockGuard watermark tamper & corruption protection + SPKI pin helper
 void testClockGuardTamperSticky() {
     // Verify isValidSha256Hex rejects empty and malformed pin inputs
     CHECK(!sls::isValidSha256Hex(""), "isValidSha256Hex rejects empty string");
@@ -2113,7 +2113,7 @@ void testClockGuardTamperSticky() {
     }
 #endif
 
-    // D. OBS-M5-C4-03: Reject non-positive timestamps (0, -5, INT64_MIN) before persistence
+    // D. Reject non-positive timestamps (0, -5, INT64_MIN) before persistence
     const std::string wmNonPos = baseTmp + "_nonpos.json";
     std::remove(wmNonPos.c_str());
     {
@@ -2165,7 +2165,7 @@ void testClockGuardTamperSticky() {
     std::remove(wmNonPos.c_str());
 }
 
-// 16. OpenSSL thread error queue hygiene before non-blocking SSL_* & across SDK helpers (BUG-M5-C3-02)
+// 16. OpenSSL thread error queue hygiene before non-blocking SSL_* & across SDK helpers
 void testOpenSslErrorQueueHygiene() {
 #ifndef _WIN32
     EVP_PKEY* pkey = EVP_EC_gen("P-256");
@@ -2438,8 +2438,8 @@ void testOpenSslErrorQueueHygiene() {
 #endif
 }
 
-void testTier5Regressions() {
-    // T5-C1-05: RFC 8785 JCS parity on integers outside IEEE-754 safe range [-2^53+1, 2^53-1]
+void testProtocolEdgeCases() {
+    // RFC 8785 JCS parity on integers outside IEEE-754 safe range [-2^53+1, 2^53-1]
     {
         auto p1 = sls::parseJsonStrict(
             R"({"safe":9007199254740991,"plus1":9007199254740992,"plus2":9007199254740993})");
@@ -2475,7 +2475,7 @@ void testTier5Regressions() {
               "programmatic makeInt JCS matches ES6 (got: " + *jcs4 + ")");
     }
 
-    // T5-C1-06: Ed25519KeyRing skips expired and malformed retiring JWKS keys while keeping active/non-expired retiring keys
+    // Ed25519KeyRing skips expired and malformed retiring JWKS keys while keeping active/non-expired retiring keys
     {
         auto kpActive = sls::ed25519GenerateKeyPair();
         auto kpRetiringValid = sls::ed25519GenerateKeyPair();
@@ -2523,11 +2523,11 @@ void testTier5Regressions() {
               "JWKS with only expired retiring key rejected");
     }
 
-    // T5-P1-02: whitespace-only opts.fingerprint on machine/borrow aes-256-gcm+ed25519 returns
+    // whitespace-only opts.fingerprint on machine/borrow aes-256-gcm+ed25519 returns
     // MISSING_DECRYPTION_KEY even when `enc` is malformed (matching @sls/core & @sls/sdk-node)
     {
         auto kp = sls::ed25519GenerateKeyPair();
-        CHECK(kp.has_value(), "generate keypair for T5-P1-02");
+        CHECK(kp.has_value(), "generate ed25519 keypair");
         sls::Ed25519KeyRing kr;
         kr.addRawKey(kp->publicKey);
 
@@ -2584,7 +2584,7 @@ int main() {
     runTest("tls_hardening_regressions", testTlsHardeningRegressions);
     runTest("clock_guard_tamper_sticky", testClockGuardTamperSticky);
     runTest("openssl_error_queue_hygiene", testOpenSslErrorQueueHygiene);
-    runTest("tier5_regressions", testTier5Regressions);
+    runTest("protocol_edge_cases", testProtocolEdgeCases);
 
     std::cout << "\nSummary: " << gPassed << " passed, " << gFailed << " failed.\n";
     return gFailed == 0 ? 0 : 1;

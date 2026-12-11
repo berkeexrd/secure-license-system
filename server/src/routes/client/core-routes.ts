@@ -425,9 +425,8 @@ export function registerClientCoreRoutes(app: FastifyInstance, ctx: ServerContex
         );
       }
 
-      // M2-E04 (C8-01): Validate & pre-derive X25519 wrap key strictly BEFORE challenge consumption,
-      // precheckActivationReadOnly, or machinesAndLeases.activate() so malformed/low-order keys
-      // commit ZERO machines, ZERO leases, and ZERO lazy-expiry mutations!
+      // Validate and pre-derive the X25519 wrap key before challenge consumption or activation
+      // so invalid keys never commit machines, leases, or lazy-expiry updates.
       const x25519Wrapper = body.clientX25519Pub
         ? prepareX25519Wrap(body.clientX25519Pub)
         : null;

@@ -1073,7 +1073,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
     }
   });
 
-  it('enforces exact HTTP 206 Content-Range byte length, pre-disk Content-Length match, and safe range arithmetic (BUG-9)', async () => {
+  it('enforces exact HTTP 206 Content-Range byte length, pre-disk Content-Length match, and safe range arithmetic', async () => {
     const kp = genEd25519();
     const exact10 = Buffer.from('0123456789');
 
@@ -1227,7 +1227,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
     }
   });
 
-  it('fails closed on coalesced connect() errors (BUG-10), zeroes sessionKey on peer TCP FIN (BUG-11), preserves deactivate/logout FIN, handles throwing revoked listener (M5-D07), and keeps ClockGuard tamper sticky', async () => {
+  it('fails closed on coalesced connect() errors, zeroes sessionKey on peer TCP FIN, preserves deactivate/logout FIN, handles throwing revoked listener, and keeps ClockGuard tamper sticky', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-mitm-bug1011-'));
     try {
       const certMeta = JSON.parse(
@@ -1339,7 +1339,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
         });
 
       try {
-        // 1. BUG-10a: Coalesced [SERVER_HELLO + tampered frame] rejects connect() with SignatureVerificationError
+        // 1. Coalesced [SERVER_HELLO + tampered frame] rejects connect() with SignatureVerificationError
         mode = 'hello-tampered';
         const cliTamper = makeClient();
         await assert.rejects(
@@ -1348,7 +1348,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
         );
         assert.equal(cliTamper.socket, null);
 
-        // 2. BUG-10b: Coalesced [SERVER_HELLO + immediate TCP FIN / close] rejects connect() with ProtocolError('CONNECTION_CLOSED')
+        // 2. Coalesced [SERVER_HELLO + immediate TCP FIN / close] rejects connect() with ProtocolError('CONNECTION_CLOSED')
         mode = 'hello-fin';
         const cliFinHello = makeClient();
         const origAttachFin = cliFinHello.attachSocketListeners.bind(cliFinHello);
@@ -1376,7 +1376,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
         );
         assert.equal(cliFinBuffered.socket, null);
 
-        // 3. BUG-11a: Peer clean TCP FIN on authenticated TLS session zeroes sessionKey & clears authenticated
+        // 3. Peer clean TCP FIN on authenticated TLS session zeroes sessionKey & clears authenticated
         mode = 'peer-fin-after-auth';
         peerFinSock = null;
         const cliPeerFin = makeClient();
@@ -1399,7 +1399,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
           (err) => err instanceof ProtocolError && err.code === 'CONNECTION_CLOSED',
         );
 
-        // 4. BUG-11b: deactivate() + immediate server TCP FIN still resolves cleanly & zeroes sessionKey
+        // 4. deactivate() + immediate server TCP FIN still resolves cleanly & zeroes sessionKey
         mode = 'normal';
         const cliDeact = makeClient();
         await cliDeact.connect();
@@ -1411,7 +1411,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
         assert.equal(cliDeact.sessionKey, null);
         assert.equal(cliDeact.authenticated, false);
 
-        // 5. BUG-11c: logout() + immediate server TCP FIN still resolves cleanly & zeroes sessionKey
+        // 5. logout() + immediate server TCP FIN still resolves cleanly & zeroes sessionKey
         const cliLogout = makeClient();
         await cliLogout.connect();
         await cliLogout.authenticate({ product: 'demo', licenseKey: 'k', fingerprint: 'a'.repeat(64) });
@@ -1422,7 +1422,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
         assert.equal(cliLogout.sessionKey, null);
         assert.equal(cliLogout.authenticated, false);
 
-        // 6. M5-D07: Throwing 'revoked' listener still zeroes sessionKey & destroys socket via finally
+        // 6. Throwing 'revoked' listener still zeroes sessionKey & destroys socket via finally
         const cliThrowRev = makeClient();
         await cliThrowRev.connect();
         await cliThrowRev.authenticate({ product: 'demo', licenseKey: 'k', fingerprint: 'a'.repeat(64) });
@@ -1454,7 +1454,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
         assert.throws(() => guard.observeServerTime(Date.now()), ClockRollbackError);
         assert.equal(fs.readFileSync(wmPath, 'utf8'), badWm, 'tampered watermark file untouched on disk');
 
-        // 8. OBS-M5-C4-03: Node SDK ClockGuard rejects non-positive/non-finite timestamps before persistence
+        // 8. Node SDK ClockGuard rejects non-positive/non-finite timestamps before persistence
         const nonPosWmPath = path.join(tmpDir, 'nonpos-wm.json');
         const nonPosStore = new FileClockStateStore(nonPosWmPath, 'salt-nonpos');
         const nonPosGuard = new ClockGuard({ store: nonPosStore, maxSkewMs: Number.MAX_SAFE_INTEGER });
@@ -1488,7 +1488,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
     }
   });
 
-  it('M5-G01: tears down session and zeroes 32B sessionKey before emitting revoked on HEARTBEAT_RESPONSE { valid: false } (standalone, split TCP, coalesced, heartbeat loop, and throwing listeners)', async () => {
+  it('tears down session and zeroes 32B sessionKey before emitting revoked on HEARTBEAT_RESPONSE { valid: false } (standalone, split TCP, coalesced, heartbeat loop, and throwing listeners)', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-mitm-m5g01-'));
     try {
       const certMeta = JSON.parse(
@@ -1847,7 +1847,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
     }
   });
 
-  it('M5-G02: fails closed and zeroes 32B sessionKey on mid-download GCM failure, IO_TIMEOUT, getVariable AEAD/JSON failure, NONCE_MISMATCH, and UNEXPECTED_FRAME while keeping pre-transfer ERROR non-terminal', async () => {
+  it('fails closed and zeroes 32B sessionKey on mid-download GCM failure, IO_TIMEOUT, getVariable AEAD/JSON failure, NONCE_MISMATCH, and UNEXPECTED_FRAME while keeping pre-transfer ERROR non-terminal', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-mitm-m5g02-'));
     try {
       const certMeta = JSON.parse(
@@ -2205,7 +2205,7 @@ describe('Active MITM & adversarial security rejection tests', () => {
     }
   });
 
-  it('M5-G03: unconditionally rejects server_time <= 0 on TLS and X-Server-Time <= 0 on HTTP with ClockRollbackError even without ClockGuard and with huge clockSkewMs', async () => {
+  it('unconditionally rejects server_time <= 0 on TLS and X-Server-Time <= 0 on HTTP with ClockRollbackError even without ClockGuard and with huge clockSkewMs', async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sls-mitm-m5g03-'));
     try {
       const certMeta = JSON.parse(

@@ -13,7 +13,7 @@ import {
   loginAdmin,
 } from './admin-test-helpers.js';
 
-describe('M3 Admin File Vault, Runtime Variables, Blacklists, Anomalies, API Keys & Signing Keys', () => {
+describe('Admin File Vault, Runtime Variables, Blacklists, Anomalies, API Keys & Signing Keys', () => {
   const servers: TestServerHandle[] = [];
 
   async function spawn(opts?: {
@@ -131,7 +131,7 @@ describe('M3 Admin File Vault, Runtime Variables, Blacklists, Anomalies, API Key
     expect(uploaded.version).toBe('1.0.0');
     expect(uploaded.allowedRoles).toEqual(['admin', 'user']);
 
-    // /files/stats/overview registered BEFORE /:id
+    // files/stats/overview registered BEFORE /:id
     const statsResp = await adminRequest(srv.httpPort, '/api/v1/admin/files/stats/overview', {
       cookie: adm.cookie,
     });

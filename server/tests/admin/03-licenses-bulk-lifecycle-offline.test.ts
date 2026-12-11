@@ -14,7 +14,7 @@ import {
   loginAdmin,
 } from './admin-test-helpers.js';
 
-describe('M3 Admin Licenses Vault, Bulk Generation, Lifecycle Transitions & Offline Certs', () => {
+describe('Admin Licenses Vault, Bulk Generation, Lifecycle Transitions & Offline Certs', () => {
   const servers: TestServerHandle[] = [];
 
   async function spawn(): Promise<TestServerHandle> {

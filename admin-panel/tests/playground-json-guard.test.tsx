@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { I18nProvider } from '@/i18n';
 import { PlaygroundPage } from '@/pages/playground-page';
 
-describe('T5-C2-05: PlaygroundPage non-object JSON payload guard', () => {
+describe('PlaygroundPage non-object JSON payload guard', () => {
   const fetchMock = vi.fn<typeof fetch>();
 
   beforeEach(() => {

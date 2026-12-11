@@ -407,18 +407,18 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Bui
   // 6. Sanitized Global Error Handler
   registerGlobalErrorHandler(app, ctx);
 
-  // 7. Register all M2 routes
+  // 7. Register API routes
   registerHealthRoutes(app, ctx);
   registerDiscoveryRoutes(app, ctx);
   registerClientRoutes(app, ctx);
   registerServerRpcLicenseRoutes(app, ctx);
   registerPortalRoutes(app, ctx);
 
-  // 8. Pluggable M3 Admin Control Plane & Realtime SSE hook
+  // 8. Admin control plane and realtime SSE routes
   const adminPluginFn = options.adminPlugin ?? registerAdminPlugin;
   await adminPluginFn(app, ctx);
 
-  // 9. Optional Static SPA serving (ONLY when STATIC_DIR & index.html exist)
+  // 9. Static SPA serving (when STATIC_DIR/index.html is built)
   const resolvedStaticDir = path.resolve(config.staticDir);
   const spaIndexPath = path.join(resolvedStaticDir, 'index.html');
   const hasStaticSpa = fs.existsSync(resolvedStaticDir) && fs.existsSync(spaIndexPath);

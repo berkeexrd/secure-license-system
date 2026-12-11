@@ -220,9 +220,7 @@ bool writeFileMode0600Atomic(const std::string& path, const std::string& content
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Wall & Monotonic Time
-// ---------------------------------------------------------------------------
 
 int64_t currentWallTimeMs() {
     using namespace std::chrono;
@@ -234,9 +232,7 @@ int64_t currentMonotonicTimeMs() {
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
 }
 
-// ---------------------------------------------------------------------------
 // ClockGuard
-// ---------------------------------------------------------------------------
 
 ClockGuard::ClockGuard(std::string watermarkPath, std::string bindingSalt, int64_t maxSkewMs)
     : watermarkPath_(std::move(watermarkPath)),
@@ -441,9 +437,7 @@ bool ClockGuard::observeAuthenticatedTime(int64_t authenticatedMs, std::string& 
     return saveWatermark(authenticatedMs, reasonOut);
 }
 
-// ---------------------------------------------------------------------------
 // Offline .lic PEM Verifier & Creator
-// ---------------------------------------------------------------------------
 
 OfflineCertVerifyResult verifyOfflineCertPem(
     const std::string& pemCert,

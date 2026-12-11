@@ -166,9 +166,9 @@ export function assertValidClientX25519Pub(clientX25519Pub: string): void {
 }
 
 /**
- * Pre-validates `clientX25519Pub` and pre-derives the ephemeral X25519 shared secret
- * strictly BEFORE mutating seat/lease/activation state (`M2-E04`).
- * Callers MUST invoke `dispose()` in a `finally` block so the shared secret is always zeroed.
+ * Pre-validates `clientX25519Pub` and derives the ephemeral X25519 shared secret
+ * before mutating any seat, lease, or activation state.
+ * Callers must invoke `dispose()` in a `finally` block so the shared secret is zeroed.
  */
 export function prepareX25519Wrap(clientX25519Pub: string): PreparedX25519Wrapper {
   const ephemeral = generateX25519KeyPair();
@@ -403,8 +403,8 @@ export interface ReplaySkewFailure {
 }
 
 /**
- * Uniform anti-replay, malformed-nonce, and clock-skew enforcement helper for all signed
- * client and server RPC routes (`PROJECT.md § F5`).
+ * Shared anti-replay, nonce validation, and clock-skew check for signed
+ * client and server RPC routes.
  */
 export function enforceOptionalReplayAndSkew(
   ctx: ServerContext,
@@ -818,7 +818,7 @@ export function precheckActivationReadOnly(
     }
   }
 
-  // 8. BLACKLISTED (strictly BEFORE Steps 14-15 & 27 per PROJECT.md §5!)
+  // 8. Check blacklists before version/checksum or anomaly checks
   const trimmedFp = input.fingerprint ? input.fingerprint.trim() : '';
   const fpHash =
     input.fingerprint && isValidFingerprintInput(input.fingerprint)

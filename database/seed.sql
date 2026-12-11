@@ -1,17 +1,6 @@
--- =============================================================================
--- Secure License System v2.0 — Safe Idempotent Reference Seed Data (MySQL 8)
---
--- IMPORTANT:
---   For standard SQLite runtime bootstrap (migrations, Ed25519 signing key
---   wrapped under MASTER_KEK, Argon2id bootstrap super_admin, and optional
---   future-dated SEED_DEMO_DATA=true), ALWAYS run:
---
---       npm run seed
---       (executes: node packages/core/dist/db/seed.js)
---
---   This reference SQL file intentionally contains ZERO passwords, ZERO secret
---   keys, ZERO active sessions, ZERO license keys, and ZERO expired dates.
--- =============================================================================
+-- Reference MySQL seed data (baseline epochs and default settings).
+-- Contains no passwords, keys, sessions, or licenses.
+-- For SQLite runtime bootstrap, run: npm run seed
 
 -- Baseline monotonic revocation epochs
 INSERT IGNORE INTO epochs (scope, epoch) VALUES

@@ -27,17 +27,8 @@ jobs:
       - run: npm run lint
       - run: npm run build
       - run: npm run typecheck
-      - name: Build Admin Console (when Vite SPA is present)
-        run: |
-          node -e "
-            const fs = require('fs'), cp = require('child_process');
-            const pkg = JSON.parse(fs.readFileSync('admin-panel/package.json', 'utf8'));
-            if (pkg.scripts && pkg.scripts.build) {
-              cp.execFileSync('npm', ['run', 'build'], { cwd: 'admin-panel', stdio: 'inherit' });
-            } else {
-              console.log('Skipping admin-panel build (no build script yet).');
-            }
-          "
+      - name: Build Admin Console
+        run: npm --prefix admin-panel run build
       - run: npm test
 
   node-sdk:

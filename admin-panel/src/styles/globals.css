@@ -228,13 +228,13 @@
   }
 }
 
-/* 21st.dev Obsidian Dot Grid */
+/* Subtle dot grid background */
 .bg-dot-grid {
   background-image: radial-gradient(var(--dot-grid-color) 1px, transparent 1px);
   background-size: 24px 24px;
 }
 
-/* 21st.dev Shimmer Button Sweep */
+/* Shimmer sweep on primary buttons */
 @keyframes sls-shimmer {
   0% {
     transform: translateX(-120%) skewX(-20deg);
@@ -269,7 +269,7 @@
   );
 }
 
-/* 21st.dev Rotating Hairline Border Beam */
+/* Rotating hairline border highlight */
 @property --beam-angle {
   syntax: "<angle>";
   initial-value: 0deg;

@@ -130,9 +130,7 @@ std::optional<std::array<uint8_t, 32>> decodeEd25519PemPublicKey(const std::stri
 
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Sha256Hasher
-// ---------------------------------------------------------------------------
 
 Sha256Hasher::Sha256Hasher() {
     ctx_ = EVP_MD_CTX_new();
@@ -184,9 +182,7 @@ std::optional<std::string> Sha256Hasher::finalizeHex() {
     return hexEncode(digest.data(), digest.size());
 }
 
-// ---------------------------------------------------------------------------
 // CSPRNG & Constant-Time Helpers
-// ---------------------------------------------------------------------------
 
 std::optional<std::vector<uint8_t>> randomBytes(size_t len) {
     std::vector<uint8_t> out(len);
@@ -217,9 +213,7 @@ bool constantTimeEqual(const std::string& a, const std::string& b) {
         reinterpret_cast<const uint8_t*>(b.data()), b.size());
 }
 
-// ---------------------------------------------------------------------------
 // Strict Hex / Base64 / Base64Url Encodings
-// ---------------------------------------------------------------------------
 
 std::string hexEncode(const uint8_t* data, size_t len) {
     static constexpr char kHex[] = "0123456789abcdef";
@@ -348,9 +342,7 @@ std::optional<std::vector<uint8_t>> base64UrlDecodeStrict(const std::string& b64
     return out;
 }
 
-// ---------------------------------------------------------------------------
 // Hashing & KDFs
-// ---------------------------------------------------------------------------
 
 std::array<uint8_t, 32> sha256(const uint8_t* data, size_t len) {
     std::array<uint8_t, 32> out{};
@@ -464,9 +456,7 @@ std::optional<SecureBuffer> hkdfSha256(
     return out;
 }
 
-// ---------------------------------------------------------------------------
 // Ed25519
-// ---------------------------------------------------------------------------
 
 bool isCanonicalEd25519Signature(const uint8_t* sig, size_t sigLen) {
     if (!sig || sigLen != 64) return false;
@@ -580,9 +570,7 @@ bool ed25519Verify(
     return ok;
 }
 
-// ---------------------------------------------------------------------------
 // Ed25519KeyRing
-// ---------------------------------------------------------------------------
 
 std::string Ed25519KeyRing::addRawKey(const std::array<uint8_t, 32>& pub32) {
     const std::string kid = computeEd25519Kid(pub32);
@@ -744,9 +732,7 @@ bool Ed25519KeyRing::loadFromStringContent(const std::string& content, std::stri
     return false;
 }
 
-// ---------------------------------------------------------------------------
 // X25519 & Protocol v2 Session Key
-// ---------------------------------------------------------------------------
 
 std::optional<X25519KeyPair> x25519GenerateKeyPair() {
     EVP_PKEY_CTX* pctx = EVP_PKEY_CTX_new_id(EVP_PKEY_X25519, nullptr);
@@ -850,9 +836,7 @@ std::optional<SecureBuffer> deriveV2SessionKey(
     return key;
 }
 
-// ---------------------------------------------------------------------------
 // AES-256-GCM
-// ---------------------------------------------------------------------------
 
 std::optional<AesGcmResult> aes256GcmEncrypt(
     const uint8_t* plaintext, size_t plaintextLen,
@@ -960,9 +944,7 @@ std::optional<std::vector<uint8_t>> aes256GcmDecrypt(
     return plaintext;
 }
 
-// ---------------------------------------------------------------------------
 // Crockford Base32 MOD-1021 License Key Normalizer
-// ---------------------------------------------------------------------------
 
 std::string computeLicenseKeyCheck(const std::string& upperPrefix, const std::string& body25) {
     constexpr int kModPrime = 1021;

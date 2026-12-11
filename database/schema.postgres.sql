@@ -1,12 +1,8 @@
--- =============================================================================
--- Secure License System v2.0 — Reference PostgreSQL 16 Schema (29 Tables)
+-- Secure License System - PostgreSQL 16 Schema
 -- Usage: psql -U <user> -d <database> -f database/schema.postgres.sql
 --
--- Design invariants:
---   - All 29 tables match database/schema.sqlite.sql and PROJECT.md §2
---   - TIMESTAMPTZ, JSONB, BOOLEAN, native partial unique indexes
---   - audit_logs has zero cascading FKs + BEFORE UPDATE/DELETE/TRUNCATE triggers
--- =============================================================================
+-- Matches database/schema.sqlite.sql using TIMESTAMPTZ, JSONB, native partial
+-- unique indexes, and BEFORE UPDATE/DELETE/TRUNCATE triggers on audit_logs.
 
 -- 1. signing_keys
 CREATE TABLE IF NOT EXISTS signing_keys (

@@ -1,6 +1,4 @@
-# =============================================================================
-# Stage 1: Builder (Node 22 Bookworm Slim + native addon build toolchain)
-# =============================================================================
+# Stage 1: Builder (Node 22 + native addon toolchain)
 FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
@@ -12,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
-# Copy workspace manifests first for deterministic layer caching
+# Copy workspace manifests first for layer caching
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/core/package.json packages/core/tsconfig.json ./packages/core/
 COPY server/package.json server/tsconfig.json ./server/
@@ -29,15 +27,13 @@ COPY admin-panel ./admin-panel
 COPY database ./database
 COPY scripts ./scripts
 
-# Build core + server workspaces, zero-dep Node SDK, and Admin Console SPA (pre-M4 & post-M4 safe)
+# Build workspaces, Node SDK, and admin console
 RUN npm run build \
   && npx tsc -p sdk/node/tsconfig.json \
-  && node -e "const fs=require('fs'),cp=require('child_process');const p=JSON.parse(fs.readFileSync('admin-panel/package.json','utf8'));if(p.scripts&&p.scripts.build){cp.execFileSync('npm',['run','build'],{cwd:'admin-panel',stdio:'inherit'});}else{fs.mkdirSync('admin-panel/dist',{recursive:true});}" \
+  && npm --prefix admin-panel run build \
   && npm prune --omit=dev
 
-# =============================================================================
-# Stage 2: Hardened Non-Root Runtime
-# =============================================================================
+# Stage 2: Non-root runtime
 FROM node:22-bookworm-slim AS runtime
 
 WORKDIR /app

@@ -1,4 +1,4 @@
-# Teamwork agent state (MUST stay untracked)
+# Local tooling
 .agents/
 
 # Dependencies

@@ -2,7 +2,7 @@
 name = "sls-rust-loader"
 version = "2.0.0"
 edition = "2021"
-description = "Enterprise Rust Online License Loader for Secure License System (Protocol v2, TLS 1.3, Ed25519, X25519, AES-256-GCM)"
+description = "Rust online license loader example for Secure License System"
 
 [[bin]]
 name = "sls-rust-loader"

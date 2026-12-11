@@ -19,7 +19,7 @@ import {
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-describe('Live Integration: Zero-dep Node SDK <-> Compiled M2 Server (HTTP + TLS 1.3 + Revocation + Rotation)', () => {
+describe('Live Integration: Node SDK <-> Server (HTTP + TLS 1.3 + Revocation + Rotation)', () => {
   let tmpDir;
   let builtServer;
   let httpBaseUrl;
@@ -415,7 +415,7 @@ describe('Live Integration: Zero-dep Node SDK <-> Compiled M2 Server (HTTP + TLS
     assert.ok(revokeLatencyMs < 200, `Expected SESSION_REVOKED < 200ms, got ${revokeLatencyMs.toFixed(2)}ms`);
   });
 
-  it('T4-07-D2: stopHeartbeatLoop() suppresses callbacks for already in-flight heartbeat resolves and rejections', async () => {
+  it('stopHeartbeatLoop() suppresses callbacks for already in-flight heartbeat resolves and rejections', async () => {
     const jwks = builtServer.ctx.core.signingKeys.getJwks();
 
     // Case 1: in-flight heartbeat resolves AFTER stop() is called -> 0 onHeartbeat callbacks

@@ -220,7 +220,7 @@ export function LicenseDrawer({
       return;
     }
 
-    // Never send userId/policyId here so resellers can cleanly edit allowed fields (M3-B13)
+    // Omit userId/policyId so resellers can edit allowed fields without triggering a role check
     await runMutation('update', `/api/v1/admin/licenses/${activeDetail.id}`, body, 'PATCH');
   };
 

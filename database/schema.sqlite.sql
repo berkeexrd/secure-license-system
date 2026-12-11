@@ -1,7 +1,5 @@
--- =============================================================================
--- Secure License System v2.0 — Authoritative SQLite 3 WAL Schema (29 Tables)
--- Mirrors packages/core/src/db/migrations/001_initial.ts (parity-tested).
--- =============================================================================
+-- Secure License System - SQLite 3 (WAL) Schema
+-- Kept in sync with packages/core/src/db/migrations/001_initial.ts.
 
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;

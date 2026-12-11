@@ -505,7 +505,7 @@ export async function registerAdminProductRoutes(
           ? entitlementIds.map((entitlementId) => ({ entitlementId }))
           : null;
 
-    // Pre-validate ALL entitlement IDs against existing.productId BEFORE any scalar DB mutation (M3-B11)
+    // Validate all entitlement IDs belong to existing.productId before updating the policy
     if (nextEntitlementItems !== null) {
       for (const item of nextEntitlementItems) {
         const ent = ctx.core.entitlements.getById(item.entitlementId);

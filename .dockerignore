@@ -1,4 +1,4 @@
-# Version control & agent state
+# Version control
 .git
 .gitignore
 .agents
@@ -30,8 +30,7 @@ logs
 *.db-shm
 *.slsbk
 
-# Tests & editor artifacts
-tests/e2e
+# Editor artifacts & temp files
 .vscode
 .idea
 *.log

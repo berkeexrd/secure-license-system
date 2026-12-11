@@ -111,9 +111,9 @@ export async function registerAdminAuthRoutes(
     const user = auth.user;
     const freshPolicy = readAuthPolicySettings(ctx);
 
-    // Atomically re-read fresh user state after async Argon2id, create session without silent
-    // core eviction, enforce max_concurrent_admin_sessions with token_version bump & sibling
-    // sync, and bind derived CSRF token inside ONE BEGIN IMMEDIATE transaction (M3-D02).
+    // Re-read fresh user state after Argon2id, create the session, enforce
+    // max_concurrent_admin_sessions with token_version sync, and bind the CSRF token
+    // inside a single BEGIN IMMEDIATE transaction.
     const loginTx = runImmediateTransaction(ctx.core.db, () => {
       const freshUser = ctx.core.db
         .prepare('SELECT status, role, totp_enabled, token_version FROM users WHERE id = ?')
@@ -529,8 +529,7 @@ export async function registerAdminAuthRoutes(
       totpVerified: true,
       ttlSeconds: policy.sessionTtlSec,
     });
-    // Revoke all other pre-2FA concurrent sessions, bump token_version for in-flight safety,
-    // and disconnect pre-2FA SSE streams (M3-B05, M3-C01)
+    // Revoke other pre-2FA sessions, bump token_version, and drop pre-2FA SSE streams
     revokeAdminSessionsAtomic(ctx, {
       userId: user.id,
       excludeSessionId: regenerated.session.id,
@@ -574,8 +573,7 @@ export async function registerAdminAuthRoutes(
 
     await ctx.core.users.disableTotp(user.id, body.currentPassword, body.code);
 
-    // Synchronously revoke all pre-existing unverified pending-TOTP sessions (totp_verified = 0)
-    // so disabling 2FA can never silently promote a password-only pending cookie (M3-D01).
+    // Revoke pending-TOTP sessions so disabling 2FA never promotes a password-only cookie.
     const { revokedIds } = revokePendingTotpSessionsAtomic(ctx, user.id);
     for (const id of revokedIds) {
       totpFailuresBySession.delete(id);

@@ -242,7 +242,7 @@ export class LicenseHttpClient {
       );
     }
 
-    // Per PROJECT.md §3: X-Response-Nonce strictly echoes our X-Request-Nonce across all endpoints (including /challenge)
+    // X-Response-Nonce echoes our X-Request-Nonce across all endpoints (including /challenge)
     const expectServerIssuedChallenge = Boolean(isChallengeEndpoint && resp.status === 200);
     const expectedNonce = sentNonce;
     const targetPathAndQuery = `${url.pathname}${url.search}`;

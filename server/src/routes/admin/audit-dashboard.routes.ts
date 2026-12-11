@@ -536,7 +536,7 @@ export async function registerAdminAuditDashboardRoutes(
       throw new CoreError('VALIDATION_ERROR', 'At least one setting key is required', 400);
     }
 
-    // Normalize trimmed keys + strict operational setting validation BEFORE persisting (M3-B09, M3-C02)
+    // Trim and validate operational settings before writing
     const normalizedEntries: Record<string, z.infer<typeof settingValueSchema>> = Object.create(
       null,
     ) as Record<string, z.infer<typeof settingValueSchema>>;
@@ -569,7 +569,7 @@ export async function registerAdminAuditDashboardRoutes(
       normalizedEntries[normalizedKey] = rawVal;
     }
 
-    // Keep alias `anomaly_action` and canonical `anomaly_default_action` synchronized (C1-03)
+    // Keep alias `anomaly_action` and canonical `anomaly_default_action` in sync
     const hasAnomalyAction = Object.prototype.hasOwnProperty.call(
       normalizedEntries,
       'anomaly_action',
@@ -592,7 +592,7 @@ export async function registerAdminAuditDashboardRoutes(
       normalizedEntries['anomaly_action'] = normalizedEntries['anomaly_default_action'];
     }
 
-    // Cross-field validation for TLS file transfer chunk bounds (M3-C02): 4096 <= min <= default <= max <= 262144
+    // Enforce TLS file transfer chunk bounds: 4096 <= min <= default <= max <= 262144
     const hasChunkSetting =
       Object.prototype.hasOwnProperty.call(normalizedEntries, 'file_chunk_size_min') ||
       Object.prototype.hasOwnProperty.call(normalizedEntries, 'file_chunk_size_default') ||

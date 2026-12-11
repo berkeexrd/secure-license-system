@@ -352,8 +352,8 @@ export function registerClientAccountRoutes(app: FastifyInstance, ctx: ServerCon
         );
       }
 
-      // M2-E04 (C8-01): Validate & pre-derive X25519 wrap key strictly BEFORE Argon2id auth
-      // or machinesAndLeases.activate() so malformed/low-order keys commit ZERO state!
+      // Validate and pre-derive the X25519 wrap key before Argon2id auth or activation
+      // so malformed or low-order keys never commit state.
       const x25519Wrapper = body.clientX25519Pub
         ? prepareX25519Wrap(body.clientX25519Pub)
         : null;

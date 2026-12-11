@@ -538,8 +538,8 @@ export class TlsV2ConnectionSession implements ManagedTlsConnection {
     const productSlugOrId = strField(payload, 'product', 'app', 'product_id', 'productId');
     const licenseKey = strField(payload, 'license_key', 'licenseKey', 'key');
     const username = strField(payload, 'username', 'user');
-    // Preserve password verbatim without `.trim()` so leading/trailing spaces match Argon2id hash (M2-B14),
-    // and enforce 1..128 chars + <= MAX_PASSWORD_UTF8_BYTES (1024) matching HTTP register/login parity (T5-C1-04)
+    // Keep password verbatim (no trim) so leading/trailing spaces match Argon2id,
+    // and apply the same length and UTF-8 byte limits as HTTP register/login.
     const password =
       typeof payload.password === 'string' &&
       payload.password.length >= 1 &&
@@ -707,7 +707,7 @@ export class TlsV2ConnectionSession implements ManagedTlsConnection {
           nowMs,
         });
 
-        // CRITICAL (M2-B10): Abort immediately if client disconnected or was revoked during Argon2id!
+        // Abort immediately if the client disconnected or was revoked during Argon2id
         if (this.closed || this.revoked || this.socket.destroyed || !this.socket.writable) {
           return;
         }
@@ -767,7 +767,7 @@ export class TlsV2ConnectionSession implements ManagedTlsConnection {
         targetUserId = authRes.user.id;
       }
 
-      // Steps 8-13 strictly BEFORE Steps 14-15 (VERSION_OUTDATED / CHECKSUM_MISMATCH) per PROJECT.md §5!
+      // Evaluate license/blacklist/expiry checks before version and checksum checks
       const trimmedFp = fingerprint.trim();
       const fpHash = isValidFingerprintInput(trimmedFp)
         ? this.core.machinesAndLeases.hashFingerprint(trimmedFp)
@@ -1037,7 +1037,7 @@ export class TlsV2ConnectionSession implements ManagedTlsConnection {
       return;
     }
 
-    // M2-E06 (C8-04): Enforce raw-HWID blacklist parity strictly BEFORE heartbeat()
+    // Check raw-HWID blacklist before refreshing the heartbeat
     if (this.rawFingerprint) {
       const rawHwidBl = this.core.blacklists.check({
         productId: this.productId,
@@ -1056,7 +1056,7 @@ export class TlsV2ConnectionSession implements ManagedTlsConnection {
       }
     }
 
-    // M2-E03 (C7-03): Reject deactivated/dead machines strictly when lease is still active & unexpired
+    // Reject deactivated/dead machines even if the lease row is still unexpired
     const existingLease = this.core.machinesAndLeases.getLeaseByToken(this.leaseToken);
     if (existingLease) {
       const machCheck = checkActiveLeaseMachineStatus(this.core, existingLease, nowMs);
@@ -1284,7 +1284,7 @@ export class TlsV2ConnectionSession implements ManagedTlsConnection {
       fileSize: file.fileSize,
     });
 
-    // Open AES-256-GCM decrypt stream inside try/catch BEFORE emitting DOWNLOAD_META (M2-B09)
+    // Open the AES-256-GCM decrypt stream inside try/catch before sending DOWNLOAD_META
     let stream: Readable;
     try {
       stream = this.core.fileVault.createDecryptStream(file.id).stream;
@@ -1573,8 +1573,7 @@ export class TlsV2ConnectionSession implements ManagedTlsConnection {
       return;
     }
 
-    // M2-E06 (SEC-R8-02 / C8-03): Enforce multi-dimensional blacklists strictly BEFORE releasing lease
-    // or auto-deactivating unprotected floating machine seats!
+    // Check blacklists before releasing the lease or auto-deactivating floating machine seats
     const existingLease = this.core.machinesAndLeases.getLeaseByToken(this.leaseToken);
     if (existingLease) {
       try {

@@ -17,7 +17,7 @@ import {
   openSseStream,
 } from './admin-test-helpers.js';
 
-describe('M3 Admin Webhooks, Audit Chain, Dashboard, Settings, Encrypted Backup & Realtime SSE', () => {
+describe('Admin Webhooks, Audit Chain, Dashboard, Settings, Encrypted Backup & Realtime SSE', () => {
   const servers: TestServerHandle[] = [];
   const receiverServers: http.Server[] = [];
 

@@ -46,8 +46,8 @@ function fail(
 }
 
 /**
- * Authoritative 30-step (0..29) short-circuit validation pipeline from PROJECT.md §5.
- * Zero side effects occur on steps 0..28 — usage and lazy expiry commit atomically ONLY on step 29 VALID.
+ * Short-circuit validation pipeline (steps 0..29).
+ * Steps 0..28 are read-only; usage counters and lazy expiry only commit atomically on step 29 (VALID).
  */
 export class ValidationPipelineService {
   private readonly db: Database.Database;

@@ -13,7 +13,7 @@ import {
   STRONG_TEST_PASSWORD,
 } from './admin-test-helpers.js';
 
-describe('M3 Admin Machines, Live Sessions, Users & Sub-50ms Live TLS Kicks', () => {
+describe('Admin Machines, Live Sessions, Users & Sub-50ms Live TLS Kicks', () => {
   const servers: TestServerHandle[] = [];
 
   async function spawn(tlsEnabled = true): Promise<TestServerHandle> {

@@ -1,68 +1,63 @@
-# Secure License System v2.0 — Security & Hardening Guide
+# Security Guide
 
-Secure License System v2.0 was engineered from the ground up with a **server-side protection first** posture. Client binaries are treated as untrusted environments: all licensing decisions, dynamic secrets, entitlements, floating seat quotas, encrypted binaries, and revocations are enforced server-side and cryptographically attested with Ed25519.
+Client binaries are assumed to be untrusted. License checks, seat allocations, runtime secrets, vault decryption, and revocations happen on the server, and responses are signed with Ed25519 so tampered or spoofed responses fail verification on the client.
 
----
+## Cryptographic primitives
 
-## 1. Cryptographic Posture
-
-| Purpose | Algorithm / Standard | Notes |
+| Use | Primitive | Notes |
 |---|---|---|
-| Response, Frame, CRL, Audit Checkpoint & Offline Cert Signing | **Ed25519** (RFC 8032) via native `node:crypto` & OpenSSL 3 | Canonical `S < L` scalar check rejects malleable `S' = S + L` signatures; zero `node-forge` |
-| Signing Key Discovery & Rotation | **JWKS** (RFC 7517/8037 `OKP`, RFC 7638 `kid`) | Zero-downtime `active → retiring → revoked` lifecycle; revoked keys excluded from JWKS & bump epoch |
-| Ephemeral Key Agreement | **X25519** (RFC 7748) + **HKDF-SHA256** (RFC 5869) | Constant-time all-zero shared secret rejection defeats low-order Curve25519 attacks |
-| Symmetric Encryption (Vault, Secrets, Wrapping, Protocol v2) | **AES-256-GCM** (96-bit CSPRNG IV, 128-bit tag, context AAD) | Per-file DEKs & Ed25519 private keys wrapped by `MASTER_KEK` HKDF subkeys |
-| Password Hashing | **Argon2id** (`>= 19 MiB`, `t=2`, `p=1`) | Plaintext sent strictly over TLS (never pre-hashed); dummy hash check on unknown users defeats timing enumeration |
-| Key / Token Hashing at Rest | **HMAC-SHA256** (`KEY_PEPPER`, `TOKEN_PEPPER`) | License keys, lease tokens, portal tokens, download tickets, and API keys are never stored in plaintext |
-| Admin 2FA | **TOTP** (RFC 6238) + hashed single-use backup codes | TOTP secrets AES-256-GCM encrypted at rest; session regenerated upon 2FA verification |
+| Response, frame, CRL, audit checkpoint & cert signing | Ed25519 (RFC 8032) via `node:crypto` / OpenSSL 3 | Enforces canonical scalar `S < L` to reject malleable signatures |
+| Signing key rotation | JWKS (RFC 7517/8037 `OKP`, RFC 7638 `kid`) | `active -> retiring -> revoked`; revoked keys drop from JWKS and bump system epoch |
+| Session key agreement | X25519 (RFC 7748) + HKDF-SHA256 (RFC 5869) | Rejects all-zero shared secrets in constant time |
+| Vault files, secret vars, wrapped keys, Protocol v2 | AES-256-GCM (96-bit random IV, 128-bit tag, context AAD) | Per-file DEKs and signing keys wrapped under HKDF subkeys derived from `MASTER_KEK` |
+| Passwords | Argon2id (`>= 19 MiB`, `t=2`, `p=1`) | Plaintext sent over TLS; unknown usernames still run a dummy hash check |
+| Stored keys & tokens | HMAC-SHA256 (`KEY_PEPPER`, `TOKEN_PEPPER`) | License keys, lease/portal tokens, download tickets, and API keys are never stored in plaintext |
+| Admin 2FA | TOTP (RFC 6238) + hashed backup codes | TOTP secrets encrypted with AES-256-GCM; sessions regenerate on 2FA verification |
 
----
+## Secret management
 
-## 2. Production Secret Management
+In `NODE_ENV=production`, startup fails unless `MASTER_KEK`, `KEY_PEPPER`, and `TOKEN_PEPPER` are set to distinct 64-character hex strings (32 random bytes each) with adequate entropy and no placeholder substrings.
 
-In `NODE_ENV=production`, the server **fails closed at startup** unless `MASTER_KEK`, `KEY_PEPPER`, and `TOKEN_PEPPER` are all set to unique, high-entropy 64-character hexadecimal strings (32 CSPRNG bytes each) containing zero placeholder words (`default`, `secret`, `password`, `change-in-production`, `your-`, `123456`, etc.).
+- Keep `.env`, `.dev-secrets.json`, `certificates/*.key`, `*.db`, and `*.slsbk` out of version control.
+- Rotate TLS certs before expiry and ship the new SPKI SHA-256 pin alongside the current one before switching over.
+- Rotate Ed25519 signing keys via `POST /api/v1/admin/signing-keys/rotate` (clients refresh `/.well-known/jwks.json` on unknown `kid`). If a key is compromised, call `POST /api/v1/admin/signing-keys/:kid/revoke` to bump the system epoch and disconnect active TLS clients.
 
-- **Never commit `.env`, `.dev-secrets.json`, `certificates/*.key`, `*.db`, or `*.slsbk` files.**
-- Rotate `TLS_CERT_PATH` / `TLS_KEY_PATH` cleanly before expiration and distribute updated SPKI SHA-256 pins (`--pin-spki` / `pinSpkiSha256`) alongside backup pins before cutover.
-- Rotate Ed25519 signing keys periodically via `POST /api/v1/admin/signing-keys/rotate` (clients auto-refresh `/.well-known/jwks.json` on new `kid`). On suspected key compromise, call `POST /api/v1/admin/signing-keys/:kid/revoke` to bump the system epoch and disconnect live TLS clients immediately.
+## Server-side protections
 
----
+### Anti-enumeration
 
-## 3. Server-Side Protection Controls
+Products can set `enumeration_protection = 'STRICT'` to collapse `KEY_FORMAT_INVALID`, `NOT_FOUND`, `PRODUCT_SCOPE_MISMATCH`, `BLACKLISTED`, `BANNED`, `REVOKED`, `SUSPENDED`, `FROZEN`, `EXPIRED`, and `CONDITION_MISMATCH` into a signed `404 INVALID_LICENSE` externally while keeping the exact reason in `validation_logs`.
 
-### Anti-Enumeration (`STANDARD` vs `STRICT`)
-Each product supports `enumeration_protection = 'STRICT'`, which collapses existence/status validation codes (`KEY_FORMAT_INVALID`, `NOT_FOUND`, `PRODUCT_SCOPE_MISMATCH`, `BLACKLISTED`, `BANNED`, `REVOKED`, `SUSPENDED`, `FROZEN`, `EXPIRED`, `CONDITION_MISMATCH`) into a uniform signed `HTTP 404` (`code: "INVALID_LICENSE"`) externally while preserving exact granular codes in `validation_logs`.
+### Anti-replay and clock rollback
 
-### Anti-Replay & Clock Rollback Protection
-- Clients send CSPRNG `X-Request-Nonce` + `X-Request-Timestamp` (or use 2-step `POST /api/v1/client/challenge`).
-- Server rejects out-of-window timestamps (`400 CLOCK_SKEW` with signed `serverTime`) and duplicate nonces (`409 REPLAY_DETECTED`).
-- Both C++17 (`ClockGuard`) and Node (`ClockGuard` + `FileClockStateStore`) SDKs enforce monotonic server timestamps AND local `CLOCK_MONOTONIC` / `process.hrtime.bigint()` progression backed by mode-`0600` HMAC-authenticated watermark files.
+- Requests carry `X-Request-Nonce` and `X-Request-Timestamp` (or use `POST /api/v1/client/challenge`).
+- Out-of-window timestamps return signed `400 CLOCK_SKEW` (including `serverTime`); reused nonces return `409 REPLAY_DETECTED`.
+- Both the C++17 and Node SDKs track monotonic server timestamps alongside local `CLOCK_MONOTONIC` / `process.hrtime.bigint()` state stored in mode-`0600` HMAC-authenticated watermark files.
 
-### Atomic Floating Seats & Hardware Protection
-- Seat checkout runs under SQLite `BEGIN IMMEDIATE` (or SQL `FOR UPDATE`), eliminating TOCTOU race conditions under high-concurrency bursts.
-- Multi-component HWID (`cpu_id`, `motherboard`, `disk`, `os_machine_id`, `mac`) supports `EXACT`, `FUZZY_MOST`, `FUZZY_TWO`, `LOOSE`, and `WEIGHTED_SCORE` matching plus `UNIQUE_PER_POLICY` anti-trial-abuse (`TRIAL_ALREADY_USED`), hardware resource caps (`max_cores`, `max_memory_bytes`, `max_disk_bytes`), and `block_vms` enforcement.
-- Forbidden placeholder HWIDs (`placeholder_hwid`, `admin_hwid_placeholder`, `default_hwid`, `00000000`, `ffffffff`, `unknown`, `none`, `null`) are rejected server-side.
+### Floating seats and hardware binding
 
-### Instant Revocation, Blacklists & Anomaly Detection
-- Multi-dimensional blacklists match across `ip`, `cidr`, `asn`, `hwid`, `component_hash`, `user_id`, `email_hash`, `key_prefix`, and `username` (global or per-product, optional TTL).
-- Anomaly engine monitors `IP_HOPPING`, `KEY_SHARING_SUSPECTED`, `BRUTE_FORCE_BURST`, `REPLAY_SPIKE`, and `GEO_ASN_JUMP` with configurable actions (`LOG_ONLY`, `FLAG_ALERT`, `AUTO_SUSPEND`, `AUTO_BAN`).
-- Any revocation, ban, kick, or kill-switch emits on `RevocationBus`, synchronously evicting `HotCache` and pushing signed `SESSION_REVOKED` frames to live TLS 1.3 clients in `< 50 ms`.
+- Seat checkout runs inside SQLite `BEGIN IMMEDIATE` (or SQL `FOR UPDATE`) to prevent over-allocation under concurrent bursts.
+- Multi-component HWID (`cpu_id`, `motherboard`, `disk`, `os_machine_id`, `mac`) supports `EXACT`, `FUZZY_MOST`, `FUZZY_TWO`, `LOOSE`, and `WEIGHTED_SCORE` matching, `UNIQUE_PER_POLICY` trial-abuse checks (`TRIAL_ALREADY_USED`), resource limits (`max_cores`, `max_memory_bytes`, `max_disk_bytes`), and `block_vms`.
+- Placeholder HWIDs (`placeholder_hwid`, `default_hwid`, `00000000`, `ffffffff`, `unknown`, `none`, `null`, etc.) are rejected on the server.
 
-### SSRF-Hardened Standard Webhooks
-- Enforces HTTPS, rejects URL credentials, normalizes IPv4/IPv6/hex/octal/IPv4-mapped-IPv6 literals, resolves DNS once and pins the validated IP directly to the outbound socket, blocks RFC 1918 / loopback / link-local / CGNAT / cloud metadata (`169.254.169.254`), disables HTTP 3xx redirects (`redirect: 'error'`), and caps response bodies at `64 KiB` with a `5s` timeout.
-- Outbound events follow the **Standard Webhooks** signing spec (`whsec_<b64>`, `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<b64>`) with dual-secret rotation.
+### Blacklists, anomalies, and live revocation
 
-### Tamper-Evident Hash-Chained Audit Log
-- Every security mutation writes an append-only row to `audit_logs` with monotonic `sequence`, RFC 8785 canonical JSON, and `entry_hash = SHA256(... || prev_hash)`.
-- SQLite `BEFORE UPDATE` and `BEFORE DELETE` triggers (`RAISE(ABORT, ...)`) block in-place modification.
-- Periodic Ed25519-signed `audit_checkpoints` and `GET /api/v1/admin/audit-logs/verify` detect any tampering down to the exact `first_broken_sequence`.
+- Blacklists match `ip`, `cidr`, `asn`, `hwid`, `component_hash`, `user_id`, `email_hash`, `key_prefix`, and `username` (globally or per product, with optional expiry).
+- Anomaly rules detect `IP_HOPPING`, `KEY_SHARING_SUSPECTED`, `BRUTE_FORCE_BURST`, `REPLAY_SPIKE`, and `GEO_ASN_JUMP` with configurable responses (`LOG_ONLY`, `FLAG_ALERT`, `AUTO_SUSPEND`, `AUTO_BAN`).
+- Revocations, bans, kicks, and kill-switches emit on `RevocationBus`, clearing `HotCache` synchronously and pushing signed `SESSION_REVOKED` frames to connected TLS sockets.
 
----
+### Webhooks and SSRF
 
-## 4. Operational Hardening Checklist
+Outbound webhook calls require HTTPS, reject credentials in URLs, normalize IPv4/IPv6/hex/octal/IPv4-mapped addresses, resolve DNS once and connect directly to the validated IP, block private/loopback/link-local/CGNAT/metadata (`169.254.169.254`) ranges, disallow redirects (`redirect: 'error'`), cap response bodies at 64 KiB, and time out after 5 seconds. Payloads are signed per the Standard Webhooks format (`whsec_<b64>`, `webhook-id`, `webhook-timestamp`, `webhook-signature: v1,<b64>`) with dual-secret rotation support.
 
-1. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, `TLS_MIN_VERSION=TLSv1.3` (when all clients support TLS 1.3), and an explicit `CORS_ORIGINS` allowlist.
-2. Enable TOTP 2FA on all `super_admin` and `admin` accounts and store hashed backup codes offline.
-3. Run behind TLS termination for HTTP (`TRUST_PROXY=true` only when strictly behind a trusted reverse proxy) and direct TLS 1.3 for port `8443` so client SPKI pinning works end-to-end.
-4. Schedule automated encrypted SQLite WAL backups via `node scripts/backup-db.mjs` and test restoration regularly via `node scripts/restore-db.mjs --verify-only`.
-5. Run the container as non-root `USER node` with `read_only: true`, `no-new-privileges:true`, and zero secrets baked into images (as configured in `Dockerfile` and `docker-compose.yml`).
+### Audit log integrity
+
+Security mutations append to `audit_logs` with a monotonic `sequence`, canonical JCS payload, and `entry_hash = SHA256(... || prev_hash)`. SQLite `BEFORE UPDATE` and `BEFORE DELETE` triggers block modification, and `GET /api/v1/admin/audit-logs/verify` checks the full chain and signed `audit_checkpoints`.
+
+## Deployment checklist
+
+1. Set `NODE_ENV=production`, `COOKIE_SECURE=true`, explicit `CORS_ORIGINS`, and `TLS_MIN_VERSION=TLSv1.3` (if all clients support TLS 1.3).
+2. Enable TOTP 2FA on admin accounts and store backup codes offline.
+3. Terminate HTTPS for the HTTP API (`TRUST_PROXY=true` only behind a trusted reverse proxy), and expose port `8443` directly with TLS 1.3 so client SPKI pinning works end-to-end.
+4. Schedule encrypted backups via `node scripts/backup-db.mjs` and test them with `node scripts/restore-db.mjs --verify-only`.
+5. Run containers as non-root `node` with `read_only: true` and `no-new-privileges:true` (see `Dockerfile` and `docker-compose.yml`).

@@ -15,7 +15,7 @@ import {
   STRONG_TEST_PASSWORD,
 } from './admin-test-helpers.js';
 
-describe('M3 Admin Auth, 2FA, CSRF, RBAC & Scoped API Keys', () => {
+describe('Admin Auth, 2FA, CSRF, RBAC & Scoped API Keys', () => {
   const servers: TestServerHandle[] = [];
 
   async function spawn(): Promise<TestServerHandle> {

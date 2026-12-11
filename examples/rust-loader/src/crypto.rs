@@ -324,9 +324,7 @@ pub fn derive_v2_session_key(
     Ok(SecretBytes::new(okm.to_vec()))
 }
 
-// ---------------------------------------------------------------------------
 // Hex / Base64 / Base64Url strict codecs
-// ---------------------------------------------------------------------------
 
 pub fn hex_encode(bytes: &[u8]) -> String {
     const TABLE: &[u8; 16] = b"0123456789abcdef";
@@ -507,9 +505,7 @@ pub fn base64url_decode_strict(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-// ---------------------------------------------------------------------------
 // Ed25519 + RFC 7638 KeyRing
-// ---------------------------------------------------------------------------
 
 pub fn is_canonical_ed25519_signature(sig: &[u8]) -> bool {
     if sig.len() != 64 {
@@ -669,9 +665,7 @@ impl Ed25519KeyRing {
     }
 }
 
-// ---------------------------------------------------------------------------
 // X25519 ECDH
-// ---------------------------------------------------------------------------
 
 pub struct X25519KeyPair {
     #[allow(dead_code)]
@@ -767,9 +761,7 @@ pub fn x25519_derive_shared(
     }
 }
 
-// ---------------------------------------------------------------------------
 // AES-256-GCM AEAD
-// ---------------------------------------------------------------------------
 
 pub fn aes256_gcm_decrypt(
     ciphertext: &[u8],
@@ -843,9 +835,7 @@ pub fn aes256_gcm_decrypt(
     }
 }
 
-// ---------------------------------------------------------------------------
 // Crockford Base32 MOD-1021 license key canonicalizer & validator
-// ---------------------------------------------------------------------------
 
 const CROCKFORD: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const UNIFIED_ALPHABET: &[u8; 36] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZILOU";

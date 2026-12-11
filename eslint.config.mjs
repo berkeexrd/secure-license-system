@@ -23,7 +23,6 @@ export default [
       'files/**',
       'backups/**',
       'client/**',
-      'tests/e2e/**',
       'server/src/**/*.js',
       'admin-panel/src/**/*.js',
       'scripts/setup.js',

@@ -241,7 +241,7 @@ export async function registerAdminSecurityOpsRoutes(
       throw new CoreError('NOT_FOUND', `Product "${body.productId}" not found`, 404);
     }
 
-    // Validate scopeId ownership against body.productId (M3-B18)
+    // Verify scopeId belongs to body.productId
     if (body.scope === 'product') {
       if (body.scopeId !== body.productId) {
         throw new CoreError(
@@ -307,7 +307,7 @@ export async function registerAdminSecurityOpsRoutes(
     );
     assertNonEmptyPatch(body);
 
-    // Block silent secret-to-plaintext downgrade without explicit replacement value (M3-B14)
+    // Require an explicit replacement value when converting a secret variable to plaintext
     if (existing.isSecret && body.isSecret === false && body.value === undefined) {
       throw new CoreError(
         'VALIDATION_ERROR',
@@ -531,7 +531,7 @@ export async function registerAdminSecurityOpsRoutes(
 
     const body = createApiKeyBodySchema.parse(normalizeAdminInput(request.body ?? {}));
 
-    // Only a super_admin session may mint an admin:full API key (M3-B02)
+    // Only a super_admin session may mint an admin:full API key
     if (body.scopes.includes('admin:full') && !isSuperAdminSession(principal)) {
       throw new CoreError(
         'FORBIDDEN',

@@ -210,9 +210,9 @@ export function revokeAdminSessionsAtomic(
 /**
  * Atomically revokes all unverified pending-TOTP sessions (`totp_verified = 0`) for `userId`
  * inside a single `BEGIN IMMEDIATE` transaction. When any pending sessions are revoked,
- * increments `users.token_version` and synchronizes `token_version` across all remaining active
- * unrevoked (2FA-verified) sessions so legitimate sibling sessions remain uninterrupted while
- * preventing silent promotion of unverified sessions when TOTP 2FA is disabled (M3-D01).
+ * increments `users.token_version` and synchronizes `token_version` across remaining active
+ * verified sessions so sibling sessions stay uninterrupted while preventing unverified
+ * pending cookies from being promoted when 2FA is disabled.
  */
 export function revokePendingTotpSessionsAtomic(
   ctx: ServerContext,
@@ -261,12 +261,11 @@ export function revokePendingTotpSessionsAtomic(
 }
 
 /**
- * Atomically enforces `max_concurrent_admin_sessions` inside a single `BEGIN IMMEDIATE`
- * transaction (or nested savepoint). Preserves `keepSessionId` (when supplied) plus up to
- * `maxConcurrent - 1` newest active unexpired sibling sessions, revokes excess oldest sessions,
- * increments `users.token_version` whenever any session is evicted so in-flight Argon2id
- * mutations started on an evicted session abort with `401`, and synchronizes `token_version`
- * across all remaining active unrevoked sessions (M3-D02).
+ * Enforces `max_concurrent_admin_sessions` inside a single `BEGIN IMMEDIATE` transaction
+ * (or nested savepoint). Keeps `keepSessionId` plus up to `maxConcurrent - 1` newest active
+ * sibling sessions, revokes excess oldest sessions, increments `users.token_version` when any
+ * session is evicted so in-flight mutations on evicted sessions abort with 401, and syncs
+ * `token_version` across remaining active sessions.
  */
 export function evictExcessAdminSessionsAtomic(
   ctx: ServerContext,

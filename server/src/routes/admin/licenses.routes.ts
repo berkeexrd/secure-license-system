@@ -342,7 +342,7 @@ export async function registerAdminLicenseRoutes(
       }
     }
 
-    // Snapshot frozen target licenses before bulk extend so frozen_remaining_sec stays coherent (M3-B10)
+    // Snapshot frozen licenses before bulk extend so frozen_remaining_sec stays accurate
     const frozenRemainingBefore = new Map<string, number | null>();
     if (body.action === 'extend') {
       for (const licId of body.ids) {
@@ -381,7 +381,7 @@ export async function registerAdminLicenseRoutes(
     );
   });
 
-  // ---------------- Single License CRUD & Lifecycle ----------------
+  // Single license CRUD and lifecycle
 
   app.get('/api/v1/admin/licenses/:id', async (request, reply) => {
     const principal = ctx.auth.authenticateAdminRequest(request, {
@@ -421,7 +421,7 @@ export async function registerAdminLicenseRoutes(
     const body = updateLicenseBodySchema.parse(normalizeAdminInput(request.body ?? {}));
     assertNonEmptyPatch(body);
 
-    // Block reseller userId/policyId reassignment bypass (M3-B13) BEFORE probing userId existence
+    // Prevent resellers from reassigning userId or policyId before checking target existence
     if (
       principal.authType === 'session' &&
       principal.user?.role === 'reseller' &&
@@ -575,7 +575,7 @@ export async function registerAdminLicenseRoutes(
       nowMs,
     });
 
-    // Keep frozen_remaining_sec coherent for BOTH newExpiresAt and addSeconds (M3-B10)
+    // Keep frozen_remaining_sec in sync for both newExpiresAt and addSeconds
     if (existing.status === 'frozen') {
       const nextRem =
         body.newExpiresAt !== undefined
@@ -959,7 +959,7 @@ export async function registerAdminLicenseRoutes(
           : parseIsoMs(body.consumableUntil)
         : undefined;
 
-    // Enforce privilege & encryption requirements when embedding secret variables (M3-B04)
+    // Check permissions and encryption before embedding secret variables
     if (body.includeSecrets) {
       const canIncludeSecrets =
         (principal.authType === 'session' &&
